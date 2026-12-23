@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Desktop Buddy</title>
+<style>
+:root {
+  --spring: linear(0, .36 12%, .82 22%, 1.07 31%, 1.12 38%, 1.06 48%, .985 60%, .99 74%, 1);
+  --taskbar: 44px;
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; color: var(--ink); user-select: none; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+h2, p, ol, fieldset, legend { margin: 0; padding: 0; border: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 3px; }
+
+.desktop { position: relative; height: 100%; min-height: 420px; overflow: hidden; background: #cfe3ea; }
+.desktop::before, .desktop::after { content: ""; position: absolute; border-radius: 50%; }
+.desktop::before { width: 1500px; height: 1500px; left: -420px; top: 46%; background: #b9d5dc; }
+.desktop::after { width: 1700px; height: 1700px; left: 36%; top: 62%; background: #a9c9d0; }
+[data-theme=dark] .desktop { background: #1a2a33; }
+[data-theme=dark] .desktop::before { background: #15232b; }
+[data-theme=dark] .desktop::after { background: #101c23; }
+.taskbar { position: absolute; z-index: 3; inset: auto 0 0; height: var(--taskbar); display: flex; align-items: center; justify-content: flex-end; padding: 0 18px; background: #e9f1f3; color: #243a42; font-size: 13px; font-variant-numeric: tabular-nums; }
+[data-theme=dark] .taskbar { background: #0b1318; color: #d6e3e7; }
+
+.scene { position: absolute; z-index: 2; inset: 0 clamp(16px, 5vw, 72px) var(--taskbar) 16px; display: flex; align-items: flex-end; justify-content: flex-end; gap: 26px; }
+
+.panel { position: relative; width: 432px; flex: none; margin-bottom: 22px; border-radius: 32px; background: var(--surface); transform-origin: calc(100% + 60px) 82%; box-shadow: inset 0 2px 0 rgb(255 255 255 / .7), inset 0 0 0 1.5px var(--line), 0 26px 50px -22px rgb(14 40 50 / .5), 0 6px 14px -8px rgb(14 40 50 / .28); transition: transform .5s var(--spring), opacity .16s, visibility 0s; }
+[data-theme=dark] .panel { box-shadow: inset 0 0 0 1.5px var(--line), 0 26px 50px -18px rgb(0 0 0 / .75); }
+.panel::after { content: ""; position: absolute; right: -9px; bottom: 112px; width: 24px; height: 24px; border-radius: 5px 8px 5px 24px; background: var(--surface); box-shadow: inset -1.5px 1.5px 0 var(--line); transform: rotate(45deg); }
+.panel[data-closed] { transform: scale(.2); opacity: 0; visibility: hidden; transition: transform .2s ease-in, opacity .18s, visibility 0s .2s; }
+
+.bar { display: flex; align-items: center; gap: 10px; padding: 14px 14px 0; }
+.tabs { position: relative; flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 22px; background: var(--field); }
+.tabs button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 38px; border-radius: 18px; font-weight: 600; font-size: 14px; color: var(--muted); transition: color .15s; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected=true] { color: var(--on-accent); }
+.tabs .i { width: 17px; height: 17px; }
+.blob { position: absolute; top: 4px; left: 4px; width: calc((100% - 8px) / 3); height: 38px; border-radius: 18px; transform: translateX(calc(var(--tab, 0) * 100%)); transition: transform .5s var(--spring); }
+.close { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: background .15s, color .15s; }
+.close:hover { background: var(--field); color: var(--ink); }
+
+.jelly { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent-strong) 45%, transparent), inset 0 3px 3px -1px rgb(255 255 255 / .65), inset 0 -5px 7px -4px color-mix(in srgb, var(--slime-deep) 45%, transparent); }
+
+.view-box { overflow: hidden auto; max-height: calc(100vh - var(--taskbar) - 100px); transition: height .42s var(--spring); scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: 0 0 32px 32px; }
+.view { padding: 16px 22px 22px; }
+.view:focus-visible { outline-offset: -6px; border-radius: 30px; }
+
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 58px; }
+.row label { font-size: 17px; font-weight: 600; }
+.note { display: block; font-size: 13px; color: var(--danger); font-weight: 600; }
+.note:empty { display: none; }
+.stepper { display: grid; grid-template-columns: 42px 104px 42px; align-items: center; padding: 4px; border-radius: 26px; background: var(--field); }
+.stepper button { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; transition: transform .4s var(--spring); touch-action: manipulation; }
+.stepper button:active { transform: scale(.86); transition-duration: .08s; }
+.stepper button[aria-disabled=true] { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); cursor: default; }
+.value { display: flex; align-items: baseline; justify-content: center; gap: 4px; cursor: text; }
+.value input { width: 2.1em; field-sizing: content; min-width: 1.2ch; max-width: 3.2em; border: 0; background: none; padding: 0; text-align: right; font-size: 27px; font-weight: 700; line-height: 42px; font-variant-numeric: tabular-nums; outline: 0; user-select: text; }
+.value.solo input { text-align: center; }
+.value span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.stepper:has(input:focus-visible) { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+.stepper:has(input[aria-invalid=true]) { outline: 3px solid var(--danger); outline-offset: 2px; }
+
+.session { margin-top: 12px; }
+.total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.total strong { font-size: 28px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.total span { color: var(--muted); font-weight: 600; font-size: 14px; }
+.beads { display: flex; align-items: center; gap: 4px; height: 40px; margin: 8px 0 8px; }
+.bead { position: relative; min-width: 9px; height: 34px; border-radius: 17px; overflow: hidden; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-strong); transition: flex-grow .45s var(--spring), transform .4s var(--spring); }
+.bead i { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--fill, 1)); transition: transform .1s linear; }
+.bead::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--accent-strong), inset 0 5px 4px -2px rgb(255 255 255 / .6), inset 0 -6px 7px -4px color-mix(in srgb, var(--slime-deep) 40%, transparent); }
+.bead.break { min-width: 8px; height: 12px; border-radius: 6px; background: var(--surface); }
+.bead.break::after { box-shadow: inset 0 0 0 1.5px var(--accent-strong); }
+.bead.break i { display: none; }
+.beads[data-live] .bead.break i { display: block; }
+.beads[data-live] .bead.current { transform: scaleY(1.14); }
+.key { display: flex; gap: 18px; color: var(--muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.key span { display: flex; align-items: center; gap: 7px; }
+.key span::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-strong); }
+.key span + span::before { width: 14px; height: 8px; border-radius: 4px; background: var(--surface); }
+
+.actions { display: flex; gap: 10px; margin-top: 18px; }
+.big { flex: 1; display: flex; align-items: center; justify-content: center; gap: 9px; height: 54px; border-radius: 27px; font-size: 17px; font-weight: 700; transition: transform .45s var(--spring); }
+.big:hover { transform: translateY(-2px); }
+.big:active { transform: scale(.96, .92); transition-duration: .08s; }
+.big.soft { background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+
+.phase { font-size: 18px; font-weight: 700; text-align: center; padding-top: 8px; }
+.countdown { text-align: center; font-size: 96px; font-weight: 700; line-height: 1.05; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.next { text-align: center; color: var(--muted); font-weight: 600; margin-bottom: 14px; }
+.demo { margin-top: 14px; text-align: center; font-size: 13px; color: var(--muted); }
+.done-title { text-align: center; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; padding: 26px 0 6px; }
+
+.view h2 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+.swatches { display: flex; justify-content: space-between; padding-bottom: 22px; }
+.swatch { position: relative; width: 40px; height: 40px; cursor: pointer; }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.swatch span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50% 50% 46% 46% / 56% 56% 44% 44%; background: var(--swatch); box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / .22), inset 7px 8px 6px -6px rgb(255 255 255 / .9), inset 0 -7px 8px -4px rgb(0 0 0 / .22); transition: transform .45s var(--spring); pointer-events: none; }
+.swatch:hover span { transform: translateY(-2px); }
+.swatch input:checked + span, .swatch[data-selected] span { transform: scale(.8); outline: 3px solid var(--ink); outline-offset: 4px; }
+.swatch input:focus-visible + span { outline: 3px solid var(--accent-strong); outline-offset: 4px; }
+.swatch.custom span { background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.swatch.custom[data-selected] span { background: var(--slime-base); color: var(--eye); }
+
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 148px; border-radius: 26px; background: var(--field); outline: 2px dashed var(--line); outline-offset: -8px; color: var(--muted); font-weight: 600; font-size: 14px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; border-radius: 21px; font-weight: 700; transition: transform .4s var(--spring); }
+.pill:active { transform: scale(.95); }
+[data-dropping] .drop { outline-color: var(--accent-strong); background: var(--accent-soft); color: var(--ink); }
+.error { margin-top: 10px; color: var(--danger); font-weight: 600; font-size: 14px; user-select: text; overflow-wrap: anywhere; }
+.art-head { display: grid; grid-template-columns: 48px 1fr auto auto; align-items: center; gap: 8px; }
+.art-head img { width: 48px; height: 48px; object-fit: contain; border-radius: 14px; background: var(--field); padding: 5px; }
+.art-name { min-width: 0; padding-left: 4px; font-weight: 600; }
+.art-name b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
+.round { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--field); transition: transform .4s var(--spring); }
+.round:hover { background: var(--accent-soft); }
+.round:active { transform: scale(.88); }
+.hint { margin: 12px 0 4px; color: var(--muted); font-size: 14px; }
+.slider { display: grid; grid-template-columns: 92px 1fr 56px; align-items: center; gap: 10px; height: 44px; font-weight: 600; }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.slider input { appearance: none; width: 100%; height: 32px; margin: 0; background: none; cursor: pointer; border-radius: 16px; }
+.slider input::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; background: linear-gradient(90deg, var(--accent) var(--at), var(--field) var(--at)); box-shadow: inset 0 0 0 1.5px var(--accent-strong); }
+.slider input::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; margin-top: -7px; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent-strong), inset 0 5px 4px -2px rgb(255 255 255 / .8), 0 4px 8px -3px rgb(0 0 0 / .4); transition: transform .4s var(--spring); }
+.slider input:active::-webkit-slider-thumb { transform: scale(1.12, .92); }
+.slider input::-moz-range-track { height: 16px; border-radius: 8px; background: linear-gradient(90deg, var(--accent) var(--at), var(--field) var(--at)); box-shadow: inset 0 0 0 1.5px var(--accent-strong); }
+.slider input::-moz-range-thumb { width: 30px; height: 30px; border: 2px solid var(--accent-strong); border-radius: 50%; background: var(--accent); }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tiles + h2 { margin-top: 24px; }
+.tile { position: relative; cursor: pointer; }
+.tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tile > span { display: flex; align-items: center; justify-content: center; gap: 10px; height: 60px; border-radius: 24px; background: var(--field); font-weight: 700; transition: transform .4s var(--spring); pointer-events: none; }
+.tile.tall > span { height: 104px; flex-direction: column; gap: 8px; }
+.tile.tall .i { width: 32px; height: 32px; }
+.tile:active > span { transform: scale(.95); }
+.tile input:checked + span { background: var(--accent); color: var(--on-accent); }
+.tile input:not(:checked) + span { box-shadow: none; }
+.tile input:focus-visible + span { outline: 3px solid var(--accent-strong); outline-offset: 3px; }
+
+.buddy { position: relative; width: 300px; flex: 0 1 300px; min-width: 240px; margin-bottom: -8px; border-radius: 48px; touch-action: none; }
+.buddy:focus-visible { outline-offset: -12px; }
+.buddy svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
+.buddy[data-movable] { cursor: grab; }
+.buddy[data-dragging] { cursor: grabbing; }
+#artFrame { opacity: 0; transition: opacity .15s; }
+.buddy[data-movable]:is(:hover, :focus-visible, [data-dragging]) #artFrame { opacity: 1; }
+.drop-tip { position: absolute; left: 50%; bottom: 96%; translate: -50% 0; padding: 9px 16px; border-radius: 20px; background: var(--ink); color: var(--surface); font-weight: 700; font-size: 14px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
+[data-dropping] .drop-tip { opacity: 1; }
+.breathe { transform-origin: 160px 243px; animation: breathe 3.4s ease-in-out infinite; }
+.squish { transform-origin: 160px 243px; }
+@keyframes breathe { 50% { transform: scale(1.018, .972); } }
+.blink { transform-origin: 160px 142px; animation: blink 5.2s infinite; }
+@keyframes blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.08); } }
+.mood { display: none; }
+[data-mood=idle] .m-idle, [data-mood=focus] .m-focus, [data-mood=happy] .m-happy, [data-mood=rest] .m-rest { display: block; }
+.s-light { stop-color: var(--slime-light); }
+.s-dark { stop-color: var(--slime-dark); }
+.s-deep { stop-color: var(--slime-deep); }
+.s-pale { stop-color: var(--slime-pale); }
+@supports (field-sizing: content) { .value input { width: auto; } }
+@media (max-width: 960px) { .scene { gap: 20px; right: 20px; } }
+@media (max-width: 740px) {
+  .scene { flex-direction: column; align-items: center; justify-content: safe flex-end; right: 16px; gap: 0; overflow: hidden auto; padding-top: 12px; }
+  .panel { max-width: 100%; margin-bottom: 14px; }
+  .panel::after { display: none; }
+  .view-box { max-height: none; }
+  .buddy { width: 190px; min-width: 0; flex: none; margin: 0; }
+  .drop-tip { bottom: 40%; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/></symbol>
+  <symbol id="i-buddy" viewBox="0 0 24 24"><path d="M12 5c5 0 8 4.5 9 10 .7 3.5-1 5-4 5H7c-3 0-4.7-1.5-4-5C4 9.5 7 5 12 5Z"/><path d="M9 13v1M15 13v1"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.7"/><circle cx="9" cy="16" r="2.7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3.6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.5"/><path d="m5 18 5-4.5 3 2.5 3-3.5 4 4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 9h14l-3.5-3.5M20 15H6l3.5 3.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></symbol>
+  <symbol id="i-dropper" viewBox="0 0 24 24"><path d="m13 7 4 4M4.5 19.5l1-4L15 6a2.6 2.6 0 0 1 3.5 3.5L9 19Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/></symbol>
+</svg>
+
+<main class="desktop">
+  <div class="scene">
+    <section class="panel" id="panel" role="dialog" data-t-label="menu">
+      <div class="bar">
+        <div class="tabs" role="tablist" data-t-label="sections">
+          <span class="blob jelly" aria-hidden="true"></span>
+          <button role="tab" id="tab-study" aria-controls="view-study" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg><span data-t="tabStudy"></span></button>
+          <button role="tab" id="tab-buddy" aria-controls="view-buddy" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-buddy"/></svg><span data-t="tabBuddy"></span></button>
+          <button role="tab" id="tab-settings" aria-controls="view-settings" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span data-t="tabSettings"></span></button>
+        </div>
+        <button class="close" id="closePanel" data-t-label="close" data-t-title="close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+
+      <div class="view-box" id="viewBox">
+        <div class="view" id="view-study" role="tabpanel" aria-labelledby="tab-study">
+          <div id="setup">
+            <div class="row" data-field="study">
+              <div><label for="in-study" data-t="studyTime"></label><span class="note" id="note-study" role="status"></span></div>
+              <div class="stepper">
+                <button class="jelly" data-step="-1"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+                <div class="value"><input id="in-study" inputmode="numeric" autocomplete="off" maxlength="5" data-t-label="studyField" aria-describedby="note-study"><span data-t="minutes"></span></div>
+                <button class="jelly" data-step="1"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              </div>
+            </div>
+            <div class="row" data-field="break">
+              <div><label for="in-break" data-t="breakTime"></label><span class="note" id="note-break" role="status"></span></div>
+              <div class="stepper">
+                <button class="jelly" data-step="-1"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+                <div class="value"><input id="in-break" inputmode="numeric" autocomplete="off" maxlength="5" data-t-label="breakField" aria-describedby="note-break"><span data-t="minutes"></span></div>
+                <button class="jelly" data-step="1"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              </div>
+            </div>
+            <div class="row" data-field="rounds">
+              <div><label for="in-rounds" data-t="rounds"></label><span class="note" id="note-rounds" role="status"></span></div>
+              <div class="stepper">
+                <button class="jelly" data-step="-1"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+                <div class="value solo"><input id="in-rounds" inputmode="numeric" autocomplete="off" maxlength="5" data-t-label="roundsField" aria-describedby="note-rounds"></div>
+                <button class="jelly" data-step="1"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div id="live" hidden>
+            <p class="phase" id="phase"></p>
+            <p class="countdown" id="countdown" role="timer" data-t-label="timeLeft"></p>
+            <p class="next" id="next"></p>
+          </div>
+          <div id="done" hidden>
+            <p class="done-title" data-t="done"></p>
+            <p class="next" id="doneDetail"></p>
+          </div>
+          <div class="session">
+            <div class="total" id="totals"><strong id="total"></strong><span id="ends"></span></div>
+            <div class="beads" id="beads" role="img"></div>
+            <p class="key" id="key"><span id="keyStudy"></span><span id="keyBreak"></span></p>
+          </div>
+          <div class="actions" id="setupActions">
+            <button class="big jelly" id="start"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span data-t="start"></span></button>
+          </div>
+          <div class="actions" id="liveActions" hidden>
+            <button class="big jelly" id="pause"><svg class="i" aria-hidden="true"><use id="pauseIcon" href="#i-pause"/></svg><span id="pauseLabel"></span></button>
+            <button class="big soft" id="stop"><svg class="i" aria-hidden="true"><use href="#i-stop"/></svg><span data-t="stop"></span></button>
+          </div>
+          <div class="actions" id="doneActions" hidden>
+            <button class="big jelly" id="again"><span data-t="again"></span></button>
+          </div>
+          <p class="demo" id="demo" data-t="demo" hidden></p>
+        </div>
+
+        <div class="view" id="view-buddy" role="tabpanel" aria-labelledby="tab-buddy" hidden>
+          <h2 id="colorTitle" data-t="slimeColor"></h2>
+          <div class="swatches" id="swatches" role="radiogroup" aria-labelledby="colorTitle">
+            <label class="swatch custom" data-t-title="customColor"><input type="color" id="customColor" data-t-label="customColor"><span><svg class="i" aria-hidden="true"><use href="#i-dropper"/></svg></span></label>
+          </div>
+          <h2 data-t="image"></h2>
+          <div class="drop" id="dropZone">
+            <button class="pill jelly" id="pick" data-pick-file><svg class="i" aria-hidden="true"><use href="#i-image"/></svg><span data-t="addImage"></span></button>
+            <span data-t="dropHint"></span>
+          </div>
+          <div id="artControls" hidden>
+            <div class="art-head">
+              <img id="thumb" alt="">
+              <span class="art-name"><b id="artName"></b></span>
+              <button class="round" data-pick-file data-t-label="replace" data-t-title="replace"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg></button>
+              <button class="round" id="remove" data-t-label="remove" data-t-title="remove"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
+            </div>
+            <p class="hint" data-t="dragHint"></p>
+            <label class="slider"><span data-t="size"></span><input type="range" data-adjust="size"><output></output></label>
+            <label class="slider"><span data-t="rotation"></span><input type="range" data-adjust="rotation"><output></output></label>
+            <label class="slider"><span data-t="opacity"></span><input type="range" data-adjust="opacity"><output></output></label>
+          </div>
+          <p class="error" id="artError" role="alert"></p>
+        </div>
+
+        <div class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+          <h2 id="themeTitle" data-t="appearance"></h2>
+          <div class="tiles" role="radiogroup" aria-labelledby="themeTitle">
+            <label class="tile tall"><input type="radio" name="theme" value="light"><span class="jelly"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span data-t="light"></span></span></label>
+            <label class="tile tall"><input type="radio" name="theme" value="dark"><span class="jelly"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span data-t="dark"></span></span></label>
+          </div>
+          <h2 id="langTitle" data-t="language"></h2>
+          <div class="tiles" role="radiogroup" aria-labelledby="langTitle">
+            <label class="tile"><input type="radio" name="lang" value="pt-PT"><span class="jelly" lang="pt-PT">Português (PT)</span></label>
+            <label class="tile"><input type="radio" name="lang" value="en-US"><span class="jelly" lang="en-US">English (US)</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <button class="buddy" id="buddy" data-mood="idle">
+      <span class="drop-tip" data-t="dropNow" aria-hidden="true"></span>
+      <svg id="slime" viewBox="10 40 300 216" aria-hidden="true">
+        <defs>
+          <path id="bodyPath" d="M160 60C214 60 253 98 267 152C273 175 287 190 289 211C291 233 271 242 249 240C237 239 230 245 214 246C196 247 188 242 160 242C132 242 124 247 106 246C90 245 83 239 71 240C49 242 29 233 31 211C33 190 47 175 53 152C67 98 106 60 160 60Z"/>
+          <clipPath id="bodyClip"><use href="#bodyPath"/></clipPath>
+          <linearGradient id="fill" x1=".2" y1="0" x2=".75" y2="1"><stop class="s-light" offset="0"/><stop class="s-dark" offset="1"/></linearGradient>
+          <radialGradient id="edge" cx=".5" cy=".42" r=".62"><stop class="s-deep" offset=".62" stop-opacity="0"/><stop class="s-deep" offset="1" stop-opacity=".34"/></radialGradient>
+          <radialGradient id="pool" cx=".5" cy=".5" r=".5"><stop class="s-pale" offset="0" stop-opacity=".95"/><stop class="s-pale" offset="1" stop-opacity="0"/></radialGradient>
+          <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+          <filter id="soft" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
+          <filter id="rimBlur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.5"/></filter>
+        </defs>
+        <ellipse cx="164" cy="243" rx="128" ry="11" style="fill:var(--slime-deep)" opacity=".5" filter="url(#soft)"/>
+        <g class="breathe"><g class="squish" id="squish">
+          <use href="#bodyPath" fill="url(#fill)" opacity=".9"/>
+          <g clip-path="url(#bodyClip)">
+            <use href="#bodyPath" fill="url(#edge)"/>
+            <ellipse cx="176" cy="222" rx="112" ry="40" fill="url(#pool)"/>
+            <g fill="#fff"><circle cx="78" cy="196" r="6" opacity=".38"/><circle cx="92" cy="178" r="3.5" opacity=".42"/><circle cx="244" cy="186" r="7.5" opacity=".32"/><circle cx="230" cy="166" r="3" opacity=".45"/><circle cx="222" cy="214" r="4" opacity=".4"/></g>
+            <g id="artLayer" hidden><image id="artImage" preserveAspectRatio="xMidYMid meet"/></g>
+            <use href="#bodyPath" fill="none" stroke="#fff" stroke-width="9" opacity=".6" filter="url(#rimBlur)"/>
+          </g>
+          <use href="#bodyPath" fill="none" style="stroke:var(--slime-deep)" stroke-width="1.5" opacity=".35"/>
+          <path d="M84 126C94 98 116 80 143 75C150 74 153 81 146 84C122 93 106 108 97 131C93 141 80 138 84 126Z" fill="url(#shine)"/>
+          <ellipse cx="86" cy="151" rx="5.5" ry="7" fill="#fff" opacity=".75" transform="rotate(16 86 151)"/>
+          <g fill="none" stroke-linecap="round" style="stroke:var(--eye)">
+            <g class="mood m-idle"><g class="blink" stroke="none"><ellipse cx="130" cy="142" rx="10" ry="13" style="fill:var(--eye)"/><ellipse cx="194" cy="142" rx="10" ry="13" style="fill:var(--eye)"/><g style="fill:var(--spark)"><circle cx="133.5" cy="136.5" r="4"/><circle cx="197.5" cy="136.5" r="4"/><circle cx="127" cy="148" r="2"/><circle cx="191" cy="148" r="2"/></g></g><path d="M153 152Q157.5 159 162 153Q166.5 159 171 152" stroke-width="3.5"/></g>
+            <g class="mood m-focus"><g stroke="none"><path d="M120 139H140V143A10 12 0 0 1 120 143ZM184 139H204V143A10 12 0 0 1 184 143Z" style="fill:var(--eye)"/><g style="fill:var(--spark)"><circle cx="134" cy="144" r="3"/><circle cx="198" cy="144" r="3"/></g></g><path d="M118 131L139 134M206 131L185 134" stroke-width="4"/><path d="M155 156Q162 160 169 156" stroke-width="3.5"/></g>
+            <g class="mood m-happy"><path d="M120 144Q130 131 140 144M184 144Q194 131 204 144" stroke-width="5"/><path d="M151 151Q162 154 173 151Q171 165 162 165Q153 165 151 151Z" stroke-width="2.5" style="fill:var(--eye)"/></g>
+            <g class="mood m-rest"><path d="M120 142Q130 150 140 142M184 142Q194 150 204 142" stroke-width="4.5"/><path d="M158 157Q162 160 166 157" stroke-width="3.5"/></g>
+          </g>
+          <g fill="#ff8fae" opacity=".62"><ellipse cx="109" cy="158" rx="11" ry="6"/><ellipse cx="215" cy="158" rx="11" ry="6"/></g>
+          <g id="artFrame" hidden><rect class="frame-line" rx="5" fill="none" stroke="#10242a" stroke-width="3.5" opacity=".7"/><rect class="frame-line" rx="5" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/></g>
+        </g></g>
+      </svg>
+    </button>
+  </div>
+  <div class="taskbar"><span id="clock"></span></div>
+</main>
+<input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+<div class="sr" id="announcer" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const CONFIG = {
+  theme: 'light',
+  slimeShift: { lightHue: -13, lightness: 8 },
+  colors: [
+    { hex: '#3ddbc9', name: 'mint' },
+    { hex: '#5b9df5', name: 'blueberry' },
+    { hex: '#a884f3', name: 'grape' },
+    { hex: '#f585b9', name: 'bubblegum' },
+    { hex: '#ffa06b', name: 'peach' },
+    { hex: '#f8d24e', name: 'lemon' },
+    { hex: '#93d957', name: 'lime' },
+  ],
+  palettes: {
+    light: { surface: '#ffffff', ink: '#17282e', muted: '#526870', tint: 0.035, fieldMix: 0.06 },
+    dark: { surface: '#151e23', ink: '#eef6f7', muted: '#9db0b6', tint: 0.05, fieldMix: 0.08 },
+  },
+  body: { width: 258, left: 45, right: 275, top: 70, bottom: 236 },
+  artDefaults: { x: 162, y: 204, size: 28, rotation: 0, opacity: 95 },
+};
+const STRINGS = {
+  'pt-PT': {
+    documentTitle: 'Study Desktop Buddy: definições',
+    menu: 'Menu do Study Desktop Buddy',
+    sections: 'Secções do menu',
+    tabStudy: 'Estudar',
+    tabBuddy: 'Buddy',
+    tabSettings: 'Definições',
+    close: 'Fechar',
+    openMenu: 'Abrir o menu do Buddy',
+    buddy: 'Buddy, o teu slime',
+    studyTime: 'Tempo de estudo',
+    breakTime: 'Intervalo',
+    rounds: 'Rondas',
+    studyField: 'Tempo de estudo, em minutos',
+    breakField: 'Intervalo entre rondas, em minutos',
+    roundsField: 'Número de rondas',
+    decrease: (name) => `Diminuir: ${name}`,
+    increase: (name) => `Aumentar: ${name}`,
+    minutes: 'min',
+    range: (min, max) => `Usa um valor de ${min} a ${max}.`,
+    study: 'Estudo',
+    noBreaks: 'Sem intervalos',
+    ends: (time, date, tomorrow) =>
+      `Termina ${tomorrow ? 'amanhã ' : ''}${date.getHours() === 1 ? 'à' : 'às'} ${time}`,
+    sequence: (rounds, study, rest) =>
+      rounds === 1
+        ? `Sequência da sessão: 1 ronda de ${study} min, sem intervalos`
+        : `Sequência da sessão: ${rounds} rondas de ${study} min, com intervalos de ${rest} min`,
+    start: 'Começar a estudar',
+    pause: 'Pausar',
+    resume: 'Retomar',
+    stop: 'Parar',
+    phase: (type, round, rounds) =>
+      type === 'study' ? `Estudo, ronda ${round} de ${rounds}` : `Intervalo após a ronda ${round} de ${rounds}`,
+    paused: 'Em pausa',
+    next: (segment) =>
+      !segment
+        ? 'Esta é a última ronda'
+        : segment.type === 'study'
+          ? `A seguir: ${segment.minutes} min de estudo`
+          : `A seguir: intervalo de ${segment.minutes} min`,
+    timeLeft: 'Tempo restante nesta etapa',
+    demo: 'Demonstração acelerada: 1 minuto dura 1 segundo.',
+    done: 'Sessão concluída',
+    doneDetail: (duration) => `Estudaste ${duration}.`,
+    again: 'Preparar outra sessão',
+    slimeColor: 'Cor do slime',
+    customColor: 'Cor personalizada',
+    image: 'Imagem',
+    addImage: 'Escolher imagem',
+    dropHint: 'ou larga aqui um PNG, um logótipo…',
+    dropNow: 'Larga para aplicar ao Buddy',
+    replace: 'Trocar imagem',
+    remove: 'Remover imagem',
+    dragHint: 'Arrasta a imagem no Buddy para a posicionar.',
+    position: 'Posição da imagem no Buddy. Arrasta ou usa as setas do teclado.',
+    size: 'Tamanho',
+    rotation: 'Rotação',
+    opacity: 'Opacidade',
+    errorType: (name) => `“${name}” não é uma imagem compatível. Escolhe um ficheiro PNG, JPG, WebP, GIF ou SVG.`,
+    errorSize: (name) => `“${name}” tem mais de ${MAX_FILE_MB} MB. Escolhe um ficheiro mais pequeno.`,
+    errorRead: (name) => `Não foi possível abrir “${name}”. O ficheiro pode estar danificado.`,
+    imageAdded: (name) => `Imagem ${name} aplicada ao Buddy`,
+    imageRemoved: 'Imagem removida',
+    appearance: 'Aspeto',
+    light: 'Claro',
+    dark: 'Escuro',
+    language: 'Idioma',
+    mint: 'Menta', blueberry: 'Mirtilo', grape: 'Uva', bubblegum: 'Pastilha elástica', peach: 'Pêssego', lemon: 'Limão', lime: 'Lima',
+  },
+  'en-US': {
+    documentTitle: 'Study Desktop Buddy: settings',
+    menu: 'Study Desktop Buddy menu',
+    sections: 'Menu sections',
+    tabStudy: 'Study',
+    tabBuddy: 'Buddy',
+    tabSettings: 'Settings',
+    close: 'Close',
+    openMenu: 'Open the Buddy menu',
+    buddy: 'Buddy, your slime',
+    studyTime: 'Study time',
+    breakTime: 'Break',
+    rounds: 'Rounds',
+    studyField: 'Study time, in minutes',
+    breakField: 'Break between rounds, in minutes',
+    roundsField: 'Number of rounds',
+    decrease: (name) => `Decrease: ${name}`,
+    increase: (name) => `Increase: ${name}`,
+    minutes: 'min',
+    range: (min, max) => `Use a value from ${min} to ${max}.`,
+    study: 'Study',
+    noBreaks: 'No breaks',
+    ends: (time, date, tomorrow) => `Ends ${tomorrow ? 'tomorrow ' : ''}at ${time}`,
+    sequence: (rounds, study, rest) =>
+      rounds === 1
+        ? `Session sequence: 1 round of ${study} min, no breaks`
+        : `Session sequence: ${rounds} rounds of ${study} min, with ${rest} min breaks`,
+    start: 'Start studying',
+    pause: 'Pause',
+    resume: 'Resume',
+    stop: 'Stop',
+    phase: (type, round, rounds) =>
+      type === 'study' ? `Study, round ${round} of ${rounds}` : `Break after round ${round} of ${rounds}`,
+    paused: 'Paused',
+    next: (segment) =>
+      !segment
+        ? 'This is the last round'
+        : segment.type === 'study'
+          ? `Up next: ${segment.minutes} min of study`
+          : `Up next: ${segment.minutes} min break`,
+    timeLeft: 'Time left in this stage',
+    demo: 'Sped-up demo: 1 minute lasts 1 second.',
+    done: 'Session complete',
+    doneDetail: (duration) => `You studied for ${duration}.`,
+    again: 'Set up another session',
+    slimeColor: 'Slime color',
+    customColor: 'Custom color',
+    image: 'Image',
+    addImage: 'Choose image',
+    dropHint: 'or drop a PNG or a logo here',
+    dropNow: 'Drop to put it on Buddy',
+    replace: 'Replace image',
+    remove: 'Remove image',
+    dragHint: 'Drag the image on Buddy to position it.',
+    position: 'Image position on Buddy. Drag it or use the arrow keys.',
+    size: 'Size',
+    rotation: 'Rotation',
+    opacity: 'Opacity',
+    errorType: (name) => `“${name}” is not a supported image. Choose a PNG, JPG, WebP, GIF or SVG file.`,
+    errorSize: (name) => `“${name}” is larger than ${MAX_FILE_MB} MB. Choose a smaller file.`,
+    errorRead: (name) => `“${name}” could not be opened. The file may be damaged.`,
+    imageAdded: (name) => `Image ${name} applied to Buddy`,
+    imageRemoved: 'Image removed',
+    appearance: 'Appearance',
+    light: 'Light',
+    dark: 'Dark',
+    language: 'Language',
+    mint: 'Mint', blueberry: 'Blueberry', grape: 'Grape', bubblegum: 'Bubblegum', peach: 'Peach', lemon: 'Lemon', lime: 'Lime',
+  },
+};
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+const LIMITS = {
+  study: { min: 1, max: 120, step: 5 },
+  break: { min: 1, max: 30, step: 1 },
+  rounds: { min: 1, max: 8, step: 1 },
+  size: { min: 10, max: 150, step: 5 },
+  rotation: { min: -180, max: 180, step: 5 },
+  opacity: { min: 10, max: 100, step: 5 },
+};
+const DEMO_SPEED = 60;
+const MAX_FILE_MB = 10;
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml']);
+
+const state = {
+  lang: 'pt-PT',
+  theme: CONFIG.theme,
+  color: CONFIG.colors[0].hex,
+  plan: { study: 25, break: 5, rounds: 4 },
+  art: null,
+  artError: null,
+  notices: {},
+};
+
+const session = { status: 'idle', segments: [], index: 0, left: 0, last: 0, timer: 0 };
+
+const t = (key, ...args) => {
+  const entry = STRINGS[state.lang][key];
+  return typeof entry === 'function' ? entry(...args) : entry;
+};
+
+function translateDocument() {
+  document.documentElement.lang = state.lang;
+  document.title = t('documentTitle');
+  $$('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+  $$('[data-t-label]').forEach((node) => node.setAttribute('aria-label', t(node.dataset.tLabel)));
+  $$('[data-t-title]').forEach((node) => { node.title = t(node.dataset.tTitle); });
+}
+
+const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const rgbToHex = (rgb) => '#' + rgb.map((c) => Math.round(clamp(c, 0, 255)).toString(16).padStart(2, '0')).join('');
+const mix = (from, to, amount) => {
+  const a = hexToRgb(from);
+  const b = hexToRgb(to);
+  return rgbToHex(a.map((c, i) => c + (b[i] - c) * amount));
+};
+
+function hexToHsl(hex) {
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const l = (max + min) / 2;
+  if (!delta) return { h: 0, s: 0, l: l * 100 };
+  const s = delta / (1 - Math.abs(2 * l - 1));
+  const sector = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return { h: (sector * 60 + 360) % 360, s: s * 100, l: l * 100 };
+}
+
+function hslToHex({ h, s, l }) {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = clamp(s, 0, 100) / 100;
+  const light = clamp(l, 0, 100) / 100;
+  const a = sat * Math.min(light, 1 - light);
+  const channel = (n) => {
+    const k = (n + hue / 30) % 12;
+    return 255 * (light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return rgbToHex([channel(0), channel(8), channel(4)]);
+}
+
+const luminance = (hex) => {
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+function withContrast(color, background, ratio) {
+  const hsl = hexToHsl(color);
+  const direction = luminance(background) > 0.18 ? -1 : 1;
+  const limit = direction < 0 ? 0 : 100;
+  let result = color;
+  while (contrast(result, background) < ratio && hsl.l !== limit) {
+    hsl.l = clamp(hsl.l + direction, 0, 100);
+    result = hslToHex(hsl);
+  }
+  return result;
+}
+
+function buttonColors(color, surface) {
+  let fill = withContrast(color, surface, 1.45);
+  if (contrast(fill, '#ffffff') >= 3.4) {
+    const hsl = hexToHsl(fill);
+    while (contrast(fill, '#ffffff') < 4.6) {
+      hsl.l -= 0.5;
+      fill = hslToHex(hsl);
+    }
+    return { fill, text: '#ffffff' };
+  }
+  const { h, s } = hexToHsl(fill);
+  const tinted = hslToHex({ h, s: Math.min(s, 60), l: 9 });
+  return { fill, text: contrast(fill, tinted) >= 4.6 ? tinted : '#000000' };
+}
+
+function applyTheme() {
+  const base = CONFIG.palettes[state.theme];
+  const { h, s, l } = hexToHsl(state.color);
+  const shift = CONFIG.slimeShift;
+  const surface = mix(base.surface, state.color, base.tint);
+  const field = mix(surface, base.ink, base.fieldMix);
+  const button = buttonColors(state.color, surface);
+  const darkSlime = luminance(state.color) < 0.07;
+  const variables = {
+    surface,
+    field,
+    line: mix(surface, base.ink, 0.16),
+    ink: withContrast(base.ink, field, 9),
+    muted: withContrast(base.muted, field, 4.7),
+    danger: withContrast('#d8384f', field, 4.7),
+    accent: button.fill,
+    'on-accent': button.text,
+    'accent-strong': withContrast(state.color, field, 4.7),
+    'accent-soft': mix(surface, state.color, 0.18),
+    'slime-base': state.color,
+    'slime-light': hslToHex({ h: h + shift.lightHue, s: s && s + 4, l: l + shift.lightness }),
+    'slime-dark': hslToHex({ h: h - shift.lightHue, s: s && s - 4, l: l - shift.lightness }),
+    'slime-deep': hslToHex({ h: h - shift.lightHue, s: s * 0.8, l: l * 0.42 }),
+    'slime-pale': mix(hslToHex({ h: h + shift.lightHue, s, l: l + 12 }), '#ffffff', 0.55),
+    eye: darkSlime ? '#f4f7fb' : hslToHex({ h: h - shift.lightHue, s: Math.min(s, 45), l: 13 }),
+    spark: darkSlime ? '#1a1d24' : '#ffffff',
+  };
+  const root = document.documentElement;
+  root.dataset.theme = state.theme;
+  root.style.colorScheme = state.theme;
+  Object.entries(variables).forEach(([name, value]) => root.style.setProperty(`--${name}`, value));
+}
+
+function formatDuration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+function formatCountdown(seconds) {
+  const whole = Math.ceil(seconds);
+  return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
+}
+const formatClock = (date) => new Intl.DateTimeFormat(state.lang, { hour: state.lang === 'pt-PT' ? '2-digit' : 'numeric', minute: '2-digit' }).format(date);
+
+function buildSegments({ study, break: rest, rounds }) {
+  return Array.from({ length: rounds }, (_, i) => {
+    const round = { type: 'study', round: i + 1, minutes: study };
+    return i < rounds - 1 ? [round, { type: 'break', round: i + 1, minutes: rest }] : [round];
+  }).flat();
+}
+const sumMinutes = (segments, type) =>
+  segments.reduce((total, segment) => (type && segment.type !== type ? total : total + segment.minutes), 0);
+
+function planSummary() {
+  const segments = buildSegments(state.plan);
+  const total = sumMinutes(segments);
+  const now = new Date();
+  const end = new Date(now.getTime() + total * 60000);
+  return {
+    segments,
+    total,
+    study: sumMinutes(segments, 'study'),
+    rest: sumMinutes(segments, 'break'),
+    now,
+    end,
+    endsTomorrow: end.toDateString() !== now.toDateString(),
+  };
+}
+
+const activeSegments = () => (session.status === 'idle' ? buildSegments(state.plan) : session.segments);
+
+function segmentProgress(index) {
+  if (session.status === 'done' || index < session.index) return 1;
+  if (session.status === 'idle' || index > session.index) return 0;
+  return 1 - session.left / (session.segments[index].minutes * 60);
+}
+
+function buddyMood() {
+  if (session.status === 'paused') return 'rest';
+  if (session.status === 'done') return 'happy';
+  if (session.status === 'running') return session.segments[session.index].type === 'study' ? 'focus' : 'happy';
+  return 'idle';
+}
+
+function announce(message) {
+  $('#announcer').textContent = message;
+}
+
+function announcePhase() {
+  const { type, round } = session.segments[session.index];
+  announce(t('phase', type, round, session.segments.at(-1).round));
+}
+
+function advanceSession() {
+  const now = performance.now();
+  let elapsed = ((now - session.last) / 1000) * DEMO_SPEED;
+  session.last = now;
+  const previousIndex = session.index;
+  while (elapsed >= session.left && session.index < session.segments.length - 1) {
+    elapsed -= session.left;
+    session.index += 1;
+    session.left = session.segments[session.index].minutes * 60;
+  }
+  if (elapsed >= session.left) {
+    session.left = 0;
+    setSessionStatus('done');
+    announce(t('done'));
+    return;
+  }
+  session.left -= elapsed;
+  if (session.index !== previousIndex) announcePhase();
+  renderSession();
+}
+
+function setSessionStatus(status) {
+  clearInterval(session.timer);
+  session.status = status;
+  if (status === 'running') {
+    session.last = performance.now();
+    session.timer = setInterval(advanceSession, 100);
+  }
+  renderSession();
+}
+
+function startSession() {
+  session.segments = buildSegments(state.plan);
+  session.index = 0;
+  session.left = session.segments[0].minutes * 60;
+  setSessionStatus('running');
+  announcePhase();
+}
+
+function togglePause() {
+  if (session.status === 'running') {
+    advanceSession();
+    if (session.status !== 'running') return;
+    setSessionStatus('paused');
+    announce(t('paused'));
+  } else if (session.status === 'paused') {
+    setSessionStatus('running');
+    announcePhase();
+  }
+}
+
+function stepValue(value, { min, max, step }, direction) {
+  const next = direction > 0 ? Math.floor(value / step) * step + step : Math.ceil(value / step) * step - step;
+  return clamp(next, min, max);
+}
+
+function setPlan(key, value) {
+  state.plan[key] = value;
+  state.notices[key] = false;
+  renderPlan();
+}
+
+function bindNumberField(input, { key, read, write, notify, pixelsPerUnit }) {
+  const limits = LIMITS[key];
+  const parse = () => {
+    const text = input.value.trim().replace(',', '.');
+    return /^-?\d+(\.\d+)?$/.test(text) ? Math.round(Number(text)) : null;
+  };
+  const inRange = (value) => value !== null && value >= limits.min && value <= limits.max;
+  const flag = (invalid) => {
+    input.setAttribute('aria-invalid', String(invalid));
+    notify(invalid);
+  };
+  const show = () => { input.value = String(read()); };
+  const apply = (value) => {
+    write(clamp(value, limits.min, limits.max));
+    flag(false);
+    show();
+  };
+
+  input.addEventListener('input', () => {
+    const value = parse();
+    if (inRange(value)) {
+      write(value);
+      flag(false);
+    } else if (input.value.trim()) {
+      flag(true);
+    }
+  });
+  input.addEventListener('change', () => {
+    const value = parse();
+    const valid = inRange(value);
+    if (value !== null) write(clamp(value, limits.min, limits.max));
+    show();
+    input.setAttribute('aria-invalid', 'false');
+    notify(!valid);
+  });
+  input.addEventListener('blur', () => {
+    if (input.value !== String(read())) input.dispatchEvent(new Event('change'));
+  });
+  input.addEventListener('keydown', (event) => {
+    const moves = {
+      ArrowUp: () => read() + 1,
+      ArrowDown: () => read() - 1,
+      PageUp: () => stepValue(read(), { ...limits, step: Math.max(limits.step, 5) }, 1),
+      PageDown: () => stepValue(read(), { ...limits, step: Math.max(limits.step, 5) }, -1),
+    };
+    if (event.key === 'Enter') input.dispatchEvent(new Event('change'));
+    if (!moves[event.key]) return;
+    event.preventDefault();
+    apply(moves[event.key]());
+  });
+
+  if (pixelsPerUnit) {
+    input.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || document.activeElement === input) return;
+      event.preventDefault();
+      const origin = { x: event.clientX, value: read() };
+      let scrubbing = false;
+      input.setPointerCapture(event.pointerId);
+      const move = (moveEvent) => {
+        const distance = moveEvent.clientX - origin.x;
+        scrubbing = scrubbing || Math.abs(distance) > 3;
+        if (scrubbing) apply(origin.value + Math.round(distance / pixelsPerUnit));
+        input.toggleAttribute('data-scrubbing', scrubbing);
+      };
+      const end = () => {
+        input.removeEventListener('pointermove', move);
+        input.removeEventListener('pointerup', end);
+        input.removeEventListener('pointercancel', end);
+        input.removeAttribute('data-scrubbing');
+        if (scrubbing) return;
+        input.focus();
+        input.select();
+      };
+      input.addEventListener('pointermove', move);
+      input.addEventListener('pointerup', end);
+      input.addEventListener('pointercancel', end);
+    });
+  }
+
+  show();
+  return { show: () => document.activeElement !== input && show(), step: (direction) => apply(stepValue(read(), limits, direction)) };
+}
+
+function bindRepeatButton(button, action) {
+  let delay = 0;
+  let repeat = 0;
+  const stop = () => {
+    clearTimeout(delay);
+    clearInterval(repeat);
+  };
+  button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    action();
+    delay = setTimeout(() => { repeat = setInterval(action, 90); }, 420);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((name) => button.addEventListener(name, stop));
+  button.addEventListener('click', (event) => { if (event.detail === 0) action(); });
+}
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = url;
+  });
+}
+
+let importCount = 0;
+async function importImage(file) {
+  const ticket = ++importCount;
+  const fail = (key) => {
+    state.artError = { key, name: file.name };
+    renderArt();
+    return false;
+  };
+  if (!IMAGE_TYPES.has(file.type)) return fail('errorType');
+  if (file.size > MAX_FILE_MB * 1024 * 1024) return fail('errorSize');
+  const url = URL.createObjectURL(file);
+  let image;
+  try {
+    image = await loadImage(url);
+  } catch {
+    URL.revokeObjectURL(url);
+    return ticket === importCount && fail('errorRead');
+  }
+  if (ticket !== importCount) {
+    URL.revokeObjectURL(url);
+    return false;
+  }
+  if (state.art) URL.revokeObjectURL(state.art.url);
+  const ratio = image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1;
+  state.art = { url, name: file.name, ratio, ...CONFIG.artDefaults };
+  state.artError = null;
+  renderArt();
+  announce(t('imageAdded', file.name));
+  return true;
+}
+
+function removeImage() {
+  importCount += 1;
+  if (state.art) URL.revokeObjectURL(state.art.url);
+  state.art = null;
+  state.artError = null;
+  renderArt();
+  announce(t('imageRemoved'));
+}
+
+function artBox() {
+  const side = (CONFIG.body.width * state.art.size) / 100;
+  const { ratio } = state.art;
+  return ratio >= 1 ? { width: side, height: side / ratio } : { width: side * ratio, height: side };
+}
+
+function placeArt() {
+  const layer = $('#artLayer');
+  const frame = $('#artFrame');
+  layer.toggleAttribute('hidden', !state.art);
+  frame.toggleAttribute('hidden', !state.art);
+  if (!state.art) {
+    $('#artImage').removeAttribute('href');
+    return;
+  }
+  const { width, height } = artBox();
+  const { x, y, rotation, opacity, url } = state.art;
+  const image = $('#artImage');
+  if (image.getAttribute('href') !== url) image.setAttribute('href', url);
+  image.setAttribute('opacity', opacity / 100);
+  [image, ...$$('.frame-line')].forEach((node) => {
+    node.setAttribute('x', -width / 2);
+    node.setAttribute('y', -height / 2);
+    node.setAttribute('width', width);
+    node.setAttribute('height', height);
+  });
+  [layer, frame].forEach((node) => node.setAttribute('transform', `translate(${x} ${y}) rotate(${rotation})`));
+}
+
+function moveArt(x, y) {
+  const { left, right, top, bottom } = CONFIG.body;
+  state.art.x = clamp(x, left, right);
+  state.art.y = clamp(y, top, bottom);
+  renderArt();
+}
+
+function nudgeArt(event) {
+  const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!direction || !state.art) return;
+  event.preventDefault();
+  const distance = event.shiftKey ? 12 : 3;
+  moveArt(state.art.x + direction[0] * distance, state.art.y + direction[1] * distance);
+}
+
+function slimePoint(event) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform($('#slime').getScreenCTM().inverse());
+}
+
+function trackPointer(target, event, onMove, onEnd = () => {}) {
+  target.setPointerCapture(event.pointerId);
+  const end = () => {
+    target.removeEventListener('pointermove', onMove);
+    target.removeEventListener('pointerup', end);
+    target.removeEventListener('pointercancel', end);
+    onEnd();
+  };
+  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointerup', end);
+  target.addEventListener('pointercancel', end);
+}
+
+function dragArt(target, event, onEnd) {
+  const start = slimePoint(event);
+  const origin = { x: state.art.x, y: state.art.y };
+  trackPointer(target, event, (moveEvent) => {
+    if (!state.art) return;
+    const point = slimePoint(moveEvent);
+    moveArt(origin.x + point.x - start.x, origin.y + point.y - start.y);
+  }, onEnd);
+}
+
+function bindFileImport(onSettled) {
+  const input = $('#fileInput');
+  const accept = async (file) => { if (file) onSettled(await importImage(file)); };
+  $$('[data-pick-file]').forEach((button) => button.addEventListener('click', () => input.click()));
+  input.addEventListener('change', () => {
+    const [file] = input.files;
+    input.value = '';
+    accept(file);
+  });
+  const root = document.documentElement;
+  const hasFiles = (event) => event.dataTransfer?.types.includes('Files');
+  let depth = 0;
+  const setDepth = (value) => {
+    depth = Math.max(0, value);
+    root.toggleAttribute('data-dropping', depth > 0);
+  };
+  document.addEventListener('dragenter', (event) => { if (hasFiles(event)) setDepth(depth + 1); });
+  document.addEventListener('dragleave', (event) => { if (hasFiles(event)) setDepth(depth - 1); });
+  document.addEventListener('dragover', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('drop', (event) => {
+    event.preventDefault();
+    setDepth(0);
+    accept(event.dataTransfer?.files[0]);
+  });
+}
+
+function bindColors() {
+  const group = $('#swatches');
+  const custom = $('#customColor');
+  CONFIG.colors.forEach(({ hex, name }, index) => {
+    const label = document.createElement('label');
+    label.className = 'swatch';
+    label.style.setProperty('--swatch', hex);
+    label.dataset.tTitle = name;
+    label.innerHTML = `<input type="radio" name="slimeColor" value="${hex}" data-t-label="${name}"><span></span>`;
+    $('input', label).checked = index === 0;
+    group.insertBefore(label, custom.parentElement);
+  });
+  const choose = (hex) => {
+    state.color = hex;
+    renderColor();
+  };
+  group.addEventListener('change', (event) => { if (event.target.type === 'radio') choose(event.target.value); });
+  custom.addEventListener('input', () => choose(custom.value));
+}
+
+function renderColor() {
+  applyTheme();
+  let preset = false;
+  $$('#swatches input[type=radio]').forEach((radio) => {
+    radio.checked = radio.value === state.color;
+    preset = preset || radio.checked;
+  });
+  const custom = $('#customColor');
+  custom.value = state.color;
+  custom.parentElement.toggleAttribute('data-selected', !preset);
+}
+
+function bindPreferences() {
+  $$('input[name=theme]').forEach((radio) => {
+    radio.checked = radio.value === state.theme;
+    radio.addEventListener('change', () => {
+      state.theme = radio.value;
+      renderColor();
+    });
+  });
+  $$('input[name=lang]').forEach((radio) => {
+    radio.checked = radio.value === state.lang;
+    radio.addEventListener('change', () => {
+      state.lang = radio.value;
+      announce('');
+      renderAll();
+    });
+  });
+}
+
+function renderClock() {
+  $('#clock').textContent = formatClock(new Date());
+}
+
+function renderAll() {
+  translateDocument();
+  renderColor();
+  renderClock();
+  renderPlan();
+  renderSession();
+  renderArt();
+}
+
+setInterval(() => {
+  renderClock();
+  if (session.status === 'idle') renderPlan();
+}, 5000);
+
+const TABS = ['study', 'buddy', 'settings'];
+const buddy = $('#buddy');
+const panel = $('#panel');
+const fields = {};
+let activeTab = 'study';
+
+function spring(node, keyframes, duration = 620) {
+  if (!reducedMotion.matches) node.animate(keyframes, { duration, easing: 'ease-out' });
+}
+const jiggle = () => spring($('#squish'), [
+  { transform: 'scale(1)' },
+  { transform: 'scale(1.09, .88)', offset: 0.2 },
+  { transform: 'scale(.94, 1.07)', offset: 0.45 },
+  { transform: 'scale(1.03, .97)', offset: 0.7 },
+  { transform: 'scale(1)' },
+]);
+
+function fitView() {
+  $('#viewBox').style.height = `${$(`#view-${activeTab}`).offsetHeight}px`;
+}
+
+function selectTab(name) {
+  activeTab = name;
+  TABS.forEach((tab, index) => {
+    const selected = tab === name;
+    const button = $(`#tab-${tab}`);
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    $(`#view-${tab}`).hidden = !selected;
+    if (selected) $('.blob').style.setProperty('--tab', index);
+  });
+  $('#viewBox').scrollTop = 0;
+  fitView();
+  renderBuddy();
+}
+
+const panelOpen = () => !panel.hasAttribute('data-closed');
+function setPanelOpen(open) {
+  panel.toggleAttribute('data-closed', !open);
+  panel.inert = !open;
+  renderBuddy();
+  if (open) $(`#tab-${activeTab}`).focus();
+  else buddy.focus();
+}
+
+function renderBuddy() {
+  const movable = panelOpen() && Boolean(state.art) && activeTab === 'buddy';
+  buddy.toggleAttribute('data-movable', movable);
+  buddy.dataset.mood = buddyMood();
+  buddy.setAttribute('aria-label', t(!panelOpen() ? 'openMenu' : movable ? 'position' : 'buddy'));
+}
+
+function syncBeads() {
+  const track = $('#beads');
+  const segments = activeSegments();
+  const total = sumMinutes(segments);
+  while (track.children.length > segments.length) track.lastChild.remove();
+  segments.forEach((segment, index) => {
+    let bead = track.children[index];
+    if (!bead) {
+      bead = document.createElement('span');
+      bead.innerHTML = '<i></i>';
+      track.append(bead);
+      spring(bead, [{ transform: 'scale(0)' }, { transform: 'scale(1.2)', offset: 0.5 }, { transform: 'scale(.95)', offset: 0.75 }, { transform: 'scale(1)' }], 420);
+    }
+    bead.className = `bead ${segment.type}`;
+    bead.style.flex = `${segment.minutes / total} 1 0`;
+  });
+}
+
+function renderPlan() {
+  const summary = planSummary();
+  const { study, break: rest, rounds } = state.plan;
+  Object.entries(fields).forEach(([key, field]) => {
+    const row = $(`[data-field=${key}]`);
+    const { min, max } = LIMITS[key];
+    const name = t({ study: 'studyTime', break: 'breakTime', rounds: 'rounds' }[key]);
+    field.show();
+    $('.note', row).textContent = state.notices[key] ? t('range', min, max) : '';
+    $$('button', row).forEach((button) => {
+      const down = button.dataset.step === '-1';
+      button.setAttribute('aria-label', t(down ? 'decrease' : 'increase', name));
+      button.setAttribute('aria-disabled', String(state.plan[key] === (down ? min : max)));
+    });
+  });
+  $('#total').textContent = formatDuration(summary.total);
+  $('#ends').textContent = t('ends', formatClock(summary.end), summary.end, summary.endsTomorrow);
+  $('#keyStudy').textContent = `${t('study')} ${formatDuration(summary.study)}`;
+  $('#keyBreak').textContent = summary.rest ? `${t('breakTime')} ${formatDuration(summary.rest)}` : t('noBreaks');
+  if (session.status !== 'idle') return;
+  $('#beads').setAttribute('aria-label', t('sequence', rounds, study, rest));
+  syncBeads();
+}
+
+function renderSession() {
+  const { status, segments, index } = session;
+  const idle = status === 'idle';
+  const done = status === 'done';
+  const live = !idle && !done;
+  const loseFocus = done && $('#liveActions').contains(document.activeElement);
+  $('#setup').hidden = !idle;
+  $('#totals').hidden = !idle;
+  $('#key').hidden = !idle;
+  $('#setupActions').hidden = !idle;
+  $('#live').hidden = !live;
+  $('#liveActions').hidden = !live;
+  $('#demo').hidden = !live;
+  $('#done').hidden = !done;
+  $('#doneActions').hidden = !done;
+  if (loseFocus) $('#again').focus();
+  renderBuddy();
+  syncBeads();
+  $('#beads').toggleAttribute('data-live', !idle);
+  [...$('#beads').children].forEach((bead, i) => {
+    bead.style.setProperty('--fill', idle ? 1 : segmentProgress(i));
+    bead.classList.toggle('current', live && i === index);
+  });
+  if (idle) return;
+  const first = segments[0].minutes;
+  const rest = segments[1]?.minutes ?? 0;
+  $('#beads').setAttribute('aria-label', t('sequence', segments.at(-1).round, first, rest));
+  $('#doneDetail').textContent = t('doneDetail', formatDuration(sumMinutes(segments, 'study')));
+  $('#phase').textContent = status === 'paused' ? t('paused') : t('phase', segments[index].type, segments[index].round, segments.at(-1).round);
+  $('#countdown').textContent = formatCountdown(session.left);
+  $('#next').textContent = t('next', segments[index + 1]);
+  $('#pauseLabel').textContent = t(status === 'paused' ? 'resume' : 'pause');
+  $('#pauseIcon').setAttribute('href', status === 'paused' ? '#i-play' : '#i-pause');
+}
+
+function renderArt() {
+  const { art, artError } = state;
+  placeArt();
+  $('#dropZone').hidden = Boolean(art);
+  $('#artControls').hidden = !art;
+  $('#artError').textContent = artError ? t(artError.key, artError.name) : '';
+  renderBuddy();
+  if (!art) return;
+  const thumb = $('#thumb');
+  if (thumb.src !== art.url) thumb.src = art.url;
+  $('#artName').textContent = art.name;
+  $('#artName').title = art.name;
+  $$('[data-adjust]').forEach((input) => {
+    const key = input.dataset.adjust;
+    const { min, max } = LIMITS[key];
+    const text = `${art[key]}${key === 'rotation' ? '°' : '%'}`;
+    input.value = art[key];
+    input.style.setProperty('--at', `calc(15px + (100% - 30px) * ${(art[key] - min) / (max - min)})`);
+    input.setAttribute('aria-valuetext', text);
+    input.nextElementSibling.textContent = text;
+  });
+}
+
+TABS.forEach((name, index) => {
+  const button = $(`#tab-${name}`);
+  button.addEventListener('click', () => selectTab(name));
+  button.addEventListener('keydown', (event) => {
+    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    const next = TABS[(target + TABS.length) % TABS.length];
+    selectTab(next);
+    $(`#tab-${next}`).focus();
+  });
+  new ResizeObserver(fitView).observe($(`#view-${name}`));
+});
+
+Object.keys(state.plan).forEach((key) => {
+  const row = $(`[data-field=${key}]`);
+  const input = $('input', row);
+  fields[key] = bindNumberField(input, {
+    key,
+    read: () => state.plan[key],
+    write: (value) => setPlan(key, value),
+    notify: (invalid) => {
+      state.notices[key] = invalid;
+      renderPlan();
+    },
+  });
+  $$('button', row).forEach((button) => {
+    const direction = Number(button.dataset.step);
+    bindRepeatButton(button, () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      fields[key].step(direction);
+      spring($('.value', row), [{ transform: 'none' }, { transform: `translateY(${direction * -5}px) scale(1.08)`, offset: 0.3 }, { transform: 'none' }], 260);
+    });
+  });
+});
+
+$$('[data-adjust]').forEach((input) => {
+  const { min, max } = LIMITS[input.dataset.adjust];
+  input.min = min;
+  input.max = max;
+  input.addEventListener('input', () => {
+    state.art[input.dataset.adjust] = Number(input.value);
+    renderArt();
+  });
+});
+
+$('#start').addEventListener('click', () => { startSession(); $('#pause').focus(); jiggle(); });
+$('#pause').addEventListener('click', togglePause);
+$('#stop').addEventListener('click', () => { setSessionStatus('idle'); renderPlan(); $('#start').focus(); });
+$('#again').addEventListener('click', () => { setSessionStatus('idle'); renderPlan(); $('#start').focus(); });
+$('#remove').addEventListener('click', () => { removeImage(); $('#pick').focus(); jiggle(); });
+$('#closePanel').addEventListener('click', () => setPanelOpen(false));
+$('#swatches').addEventListener('change', jiggle);
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && panelOpen()) setPanelOpen(false); });
+
+buddy.addEventListener('click', () => (panelOpen() ? !buddy.hasAttribute('data-movable') && jiggle() : setPanelOpen(true)));
+buddy.addEventListener('keydown', (event) => { if (buddy.hasAttribute('data-movable')) nudgeArt(event); });
+buddy.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || !buddy.hasAttribute('data-movable')) return;
+  buddy.setAttribute('data-dragging', '');
+  dragArt(buddy, event, () => { buddy.removeAttribute('data-dragging'); jiggle(); });
+});
+
+bindColors();
+bindPreferences();
+bindFileImport((imported) => {
+  if (!panelOpen()) setPanelOpen(true);
+  if (activeTab !== 'buddy') selectTab('buddy');
+  if (!imported) return;
+  buddy.focus();
+  jiggle();
+});
+renderAll();
+selectTab('study');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+}
+
+body[data-grip='hover'] {
+  cursor: grab;
+}
+
+body[data-grip='held'] {
+  cursor: grabbing;
+}
+
+.buddy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.buddy > svg {
+  position: absolute;
+  top: -180px;
+  left: -130px;
+  width: 260px;
+  height: 210px;
+}
+
+.balloon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 272px;
+  padding: 16px 24px 18px;
+  font:
+    600 15px/1.4 'Segoe UI Variable Text',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  text-align: center;
+  color: #f1eeff;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.balloon[data-tone='stern'] {
+  max-width: 300px;
+  padding: 26px 36px 28px;
+  font-weight: 700;
+  color: var(--slime-ink);
+}
+
+.balloon svg {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.balloon p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.balloon-shout {
+  display: block;
+  margin-bottom: 5px;
+  font:
+    800 26px/1.05 'Segoe UI Variable Display',
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--slime-shout);
+}
+
+.balloon-shout:empty {
+  display: none;
+}
+
+.balloon-shadow {
+  fill: none;
+  stroke: var(--slime-ink);
+  stroke-width: 8;
+  stroke-linejoin: round;
+}
+
+.balloon-fill {
+  fill: var(--slime-ink);
+  stroke: var(--slime-light);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.balloon[data-tone='stern'] .balloon-shadow {
+  fill: var(--slime-main);
+  stroke-width: 4;
+  transform: scale(1.05, 1.09) rotate(3.5deg);
+}
+
+.balloon[data-tone='stern'] .balloon-fill {
+  fill: #fbfaff;
+  stroke: var(--slime-ink);
+  stroke-width: 4;
+}

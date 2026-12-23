@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-backdrop="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddy A: Jelly</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--wall-1);
+  user-select: none;
+}
+:root {
+  --text: #1d2733;
+  --muted: #5a6778;
+  --panel: #ffffff;
+  --panel-bar: #eef1f5;
+  --hairline: #d5dbe3;
+  --marker: #ffe58a;
+  --wall-1: #dfe9f3;
+  --wall-2: #f7e6da;
+  --hill-1: #b9cbdc;
+  --hill-2: #9db6cc;
+  --hill-3: #7f9cb8;
+  --sun: #fff4dc;
+  --icon-label: #1d2733;
+}
+:root[data-backdrop="dark"] {
+  --text: #dbe3ee;
+  --muted: #94a1b5;
+  --panel: #1c2230;
+  --panel-bar: #262e3f;
+  --hairline: #343e52;
+  --marker: #5b4d1c;
+  --wall-1: #0e1424;
+  --wall-2: #1d2440;
+  --hill-1: #1a2340;
+  --hill-2: #141b33;
+  --hill-3: #0c1122;
+  --sun: #cfd8ee;
+  --icon-label: #e6ecf5;
+}
+.wallpaper { position: fixed; inset: 0; width: 100%; height: 100%; }
+.desktop-icons {
+  position: fixed;
+  top: 26px;
+  left: 18px;
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  text-align: center;
+  color: var(--icon-label);
+}
+.desktop-icons li { display: grid; justify-items: center; gap: 5px; width: 84px; }
+.desktop-icons svg { width: 40px; height: 40px; }
+.window {
+  position: fixed;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgb(10 20 40 / .22);
+}
+.window-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 6px 0 14px;
+  font-size: 12px;
+  background: var(--panel-bar);
+  border-bottom: 1px solid var(--hairline);
+}
+.window-bar .title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.window-button { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 6px; }
+.window-button svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+#notes { top: 58px; left: min(134px, 14vw); width: min(500px, 74vw); height: clamp(300px, 66vh, 470px); }
+.notes-body { padding: 18px 30px; font-size: 14px; line-height: 1.6; }
+.notes-body h2 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.01em; }
+.notes-body h3 { margin: 14px 0 2px; font-size: 14px; }
+.notes-body p { margin: 0 0 8px; }
+.notes-body ul { margin: 0; padding-left: 18px; }
+.notes-body mark { color: inherit; background: var(--marker); }
+#distraction {
+  right: 34px;
+  top: clamp(196px, 31vh, 250px);
+  width: min(560px, 76vw);
+  height: min(380px, calc(100vh - 330px));
+  min-height: 210px;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(18px) scale(.94);
+  transition: transform .26s cubic-bezier(.2, 1.2, .4, 1), opacity .18s, visibility 0s .26s;
+}
+#distraction[data-state="open"] { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+#distraction-close { transition: background-color .1s, transform .1s; }
+#distraction-close[data-pressed] { color: #fff; background: #d9293b; transform: scale(.86); }
+.stream { height: calc(100% - 36px); padding: 16px 20px; color: #f3ecff; background: #1b1120; }
+.stream-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  height: 56%;
+  padding: 16px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 74% 30%, #ffb25e 0 9%, transparent 10%), linear-gradient(165deg, #6d2a58, #d2543f 62%, #f08a4b);
+}
+.stream-play { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fff; }
+.stream-play svg { width: 16px; fill: #1b1120; }
+.stream-hero strong { display: block; font-size: 19px; }
+.stream-hero span { font-size: 12px; }
+.stream-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; height: 30%; margin-top: 14px; }
+.stream-row i { border-radius: 6px; background: linear-gradient(150deg, var(--from), var(--to)); }
+#buddy { position: fixed; z-index: 20; top: 0; left: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+#buddy > svg { position: absolute; top: -230px; left: -170px; width: 340px; height: 290px; overflow: visible; }
+#hit { fill: transparent; pointer-events: all; cursor: grab; touch-action: none; }
+#hit:active { cursor: grabbing; }
+#balloon { position: fixed; z-index: 21; top: 0; left: 0; opacity: 0; width: max-content; text-align: center; pointer-events: none; will-change: transform; }
+#balloon svg { position: absolute; z-index: -1; top: 50%; left: 50%; width: 1px; height: 1px; overflow: visible; }
+#balloon p { margin: 0; text-wrap: balance; }
+#balloon-shout { display: block; }
+#balloon-shout:empty { display: none; }
+#strip {
+  position: fixed;
+  z-index: 30;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 5px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(10 20 40 / .16);
+  transform: translateX(-50%);
+}
+#strip fieldset { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin: 0; padding: 0; border: 0; }
+#strip fieldset:disabled { opacity: .45; }
+#strip legend, .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#strip label { position: relative; }
+#strip input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+#strip label span, #strip button {
+  display: block;
+  padding: 6px 7px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#strip label:hover span, #strip button:hover { background: var(--panel-bar); }
+#strip input:checked + span, #strip button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent); }
+#strip input:focus-visible + span, #strip button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+#strip button[aria-disabled="true"] { opacity: .45; cursor: default; }
+#strip hr { align-self: stretch; width: 1px; height: auto; margin: 3px 2px; background: var(--hairline); border: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #distraction, #distraction-close { transition: none; }
+}
+:root {
+  --base: #5ee6b8;
+  --hue-drift: 43;
+  --accent: oklch(from var(--base) .52 .1 calc(h + var(--hue-drift) * .7));
+  --accent-text: #fff;
+  --jelly-light: oklch(from var(--base) .96 calc(c * .55) calc(h - var(--hue-drift) * .33));
+  --jelly-main: var(--base);
+  --jelly-cool: oklch(from var(--base) calc(l - .13) calc(c * 1.02) calc(h + var(--hue-drift)));
+  --jelly-deep: oklch(from var(--base) .5 calc(c * .85) calc(h + var(--hue-drift) * 1.15));
+  --jelly-ink: oklch(from var(--base) .25 .055 calc(h + var(--hue-drift) * 1.25));
+  --blush: #ff7f96;
+}
+#balloon { max-width: 268px; padding: 15px 24px 17px; font: 700 15.5px/1.32 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #10262b; }
+#balloon[data-tone="stern"] { max-width: 290px; padding: 24px 34px 26px; font-weight: 800; }
+#balloon-shout { font: italic 900 29px/1 "Segoe UI Black", "Arial Black", sans-serif; letter-spacing: -.02em; margin-bottom: 5px; color: #d3203a; transform: rotate(-3deg); }
+#balloon-shadow { fill: url(#halftone); transform: translate(7px, 8px); }
+#halftone circle { fill: var(--jelly-ink); }
+#balloon-fill { fill: #fff; stroke: #fff; stroke-width: 6; stroke-linejoin: round; }
+#balloon-line { fill: none; stroke: #10262b; stroke-width: 3.4; stroke-linejoin: round; }
+#balloon[data-tone="stern"] #balloon-fill { fill: #ffe45c; stroke: #ffe45c; }
+#balloon[data-tone="stern"] #balloon-line { stroke-width: 4.6; stroke-linejoin: miter; stroke-miterlimit: 6; }
+#balloon[data-tone="stern"] #balloon-shadow { fill: #d3203a; stroke: #10262b; stroke-width: 3; }
+.depth path { fill: none; stroke: var(--jelly-deep); stroke-opacity: .1; }
+#outline { fill: none; stroke: var(--jelly-deep); stroke-opacity: .6; stroke-width: 1.3; }
+.eye-glow { fill: var(--jelly-main); fill-opacity: .55; }
+.lid-line, .arc { fill: none; stroke: var(--jelly-ink); stroke-width: 4; stroke-linecap: round; }
+.brow { fill: none; stroke: var(--jelly-ink); stroke-width: 4.2; stroke-linecap: round; }
+#mouth-path { fill: var(--jelly-ink); stroke: var(--jelly-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+#tongue { fill: var(--blush); }
+#snooze text { font: italic 900 20px "Segoe UI Black", "Arial Black", sans-serif; fill: #fff; stroke: var(--jelly-ink); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+</style>
+</head>
+<body>
+<svg class="wallpaper" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color: var(--wall-1)"/>
+      <stop offset="1" style="stop-color: var(--wall-2)"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="930" cy="250" r="74" style="fill: var(--sun)"/>
+  <path d="M0 520C160 430 300 470 450 510S760 420 900 440 1100 500 1200 450V800H0Z" style="fill: var(--hill-1)"/>
+  <path d="M0 620C220 540 380 600 560 610S900 520 1200 590V800H0Z" style="fill: var(--hill-2)"/>
+  <path d="M0 710C260 650 520 720 740 690S1060 660 1200 700V800H0Z" style="fill: var(--hill-3)"/>
+</svg>
+<ul class="desktop-icons" aria-hidden="true">
+  <li><svg viewBox="0 0 40 40"><path d="M4 11a3 3 0 0 1 3-3h9l4 4h13a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Z" fill="#e9b949"/><path d="M4 17h32v14a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Z" fill="#f6d27a"/></svg>Biologia</li>
+  <li><svg viewBox="0 0 40 40"><path d="M9 4h15l8 8v24H9Z" fill="#fff" stroke="#9fb0c3"/><path d="M13 17h14M13 22h14M13 27h9" stroke="#4a7fc1" stroke-width="2"/></svg>Exame.pdf</li>
+  <li><svg viewBox="0 0 40 40"><rect x="5" y="6" width="30" height="28" rx="4" fill="#fff" stroke="#9fb0c3"/><path d="M5 10a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v5H5Z" fill="#d2543f"/><path d="M11 21h5M18 21h5M25 21h5M11 27h5M18 27h5" stroke="#5a6778" stroke-width="3"/></svg>Horário</li>
+  <li><svg viewBox="0 0 40 40"><path d="M10 13h20l-2 22H12Z" fill="#c8d5e2" stroke="#7f93a8"/><path d="M8 13h24M16 9h8" stroke="#7f93a8" stroke-width="2.5" stroke-linecap="round"/></svg>Reciclagem</li>
+</ul>
+<section class="window" id="notes" aria-hidden="true">
+  <div class="window-bar"><span class="title">Apontamentos: A célula</span><span class="window-button"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></span><span class="window-button"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></span></div>
+  <div class="notes-body">
+    <h2>A célula eucariótica</h2>
+    <p>A membrana plasmática regula as trocas entre o meio interno e o externo. É formada por uma <mark>bicamada fosfolipídica</mark> com proteínas integradas.</p>
+    <h3>Organelos principais</h3>
+    <ul>
+      <li>Núcleo: guarda a informação genética</li>
+      <li>Mitocôndrias: produção de ATP</li>
+      <li>Ribossomas: síntese de proteínas</li>
+      <li>Complexo de Golgi: transporte e secreção</li>
+    </ul>
+    <h3>Rever antes do teste</h3>
+    <p>Diferenças entre transporte ativo e passivo, osmose e difusão facilitada. Fazer os exercícios 4 a 9 da página 62.</p>
+  </div>
+</section>
+<section class="window" id="distraction" data-state="closed" aria-hidden="true">
+  <div class="window-bar"><span class="title">Pipoca Infinita: séries sem fim</span><span class="window-button"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></span><span class="window-button" id="distraction-close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></span></div>
+  <div class="stream">
+    <div class="stream-hero"><span class="stream-play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6Z"/></svg></span><div><strong>O Farol de Areia</strong><span>Episódio 7 começa dentro de 5 segundos</span></div></div>
+    <div class="stream-row"><i style="--from:#355c7d;--to:#6c8fb0"></i><i style="--from:#3f7a5b;--to:#a4c46c"></i><i style="--from:#84407c;--to:#c97fa8"></i><i style="--from:#7a5a2f;--to:#dba95a"></i></div>
+  </div>
+</section>
+<div id="buddy" aria-hidden="true">
+  <svg viewBox="-170 -230 340 290">
+    <defs>
+      <clipPath id="body-clip"><path id="body-clip-path"/></clipPath>
+      <clipPath id="lid-left"><path id="lid-left-path"/></clipPath>
+      <clipPath id="lid-right"><path id="lid-right-path"/></clipPath>
+      <clipPath id="mouth-clip"><path id="mouth-clip-path"/></clipPath>
+      <radialGradient id="jelly-core" gradientUnits="userSpaceOnUse" cx="0" cy="-72" r="104" fx="-10" fy="-82">
+        <stop offset="0" style="stop-color: var(--jelly-main)" stop-opacity=".66"/>
+        <stop offset=".34" style="stop-color: var(--jelly-main)" stop-opacity=".6"/>
+        <stop offset=".62" style="stop-color: var(--jelly-main)" stop-opacity=".5"/>
+        <stop offset=".8" style="stop-color: var(--jelly-cool)" stop-opacity=".66"/>
+        <stop offset="1" style="stop-color: var(--jelly-cool)" stop-opacity=".86"/>
+      </radialGradient>
+      <linearGradient id="jelly-hue" gradientUnits="userSpaceOnUse" x1="-30" y1="-160" x2="30" y2="0">
+        <stop offset="0" style="stop-color: var(--jelly-main)" stop-opacity=".5"/>
+        <stop offset=".55" style="stop-color: var(--jelly-main)" stop-opacity=".16"/>
+        <stop offset="1" style="stop-color: var(--jelly-cool)" stop-opacity=".5"/>
+      </linearGradient>
+      <radialGradient id="jelly-scatter" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(24 -16) scale(78 44)">
+        <stop offset="0" style="stop-color: var(--jelly-light)" stop-opacity=".95"/>
+        <stop offset=".45" style="stop-color: var(--jelly-light)" stop-opacity=".42"/>
+        <stop offset="1" style="stop-color: var(--jelly-light)" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="jelly-sheen" gradientUnits="userSpaceOnUse" cx="-42" cy="-108" r="50">
+        <stop offset="0" stop-color="#fff" stop-opacity=".4"/>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="jelly-rim" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".75"/>
+        <stop offset=".38" stop-color="#fff" stop-opacity=".1"/>
+        <stop offset=".62" stop-color="#fff" stop-opacity=".12"/>
+        <stop offset="1" stop-color="#fff" stop-opacity=".95"/>
+      </linearGradient>
+      <linearGradient id="jelly-gloss" x1="0" y1="0" x2=".3" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".98"/>
+        <stop offset="1" stop-color="#fff" stop-opacity=".55"/>
+      </linearGradient>
+      <radialGradient id="contact">
+        <stop offset="0" style="stop-color: var(--jelly-ink)" stop-opacity=".55"/>
+        <stop offset=".55" style="stop-color: var(--jelly-deep)" stop-opacity=".34"/>
+        <stop offset="1" style="stop-color: var(--jelly-deep)" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="caustic">
+        <stop offset="0" style="stop-color: var(--jelly-light)" stop-opacity=".95"/>
+        <stop offset="1" style="stop-color: var(--jelly-main)" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="blush"><stop offset="0" style="stop-color: var(--blush)" stop-opacity=".85"/><stop offset="1" style="stop-color: var(--blush)" stop-opacity="0"/></radialGradient>
+      <linearGradient id="eye-fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style="stop-color: oklch(from var(--jelly-ink) .17 c h)"/>
+        <stop offset=".6" style="stop-color: var(--jelly-ink)"/>
+        <stop offset="1" style="stop-color: var(--jelly-deep)"/>
+      </linearGradient>
+      <radialGradient id="bubble"><stop offset=".55" stop-color="#fff" stop-opacity=".06"/><stop offset=".9" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></radialGradient>
+    </defs>
+    <g id="shadow"><ellipse rx="96" ry="15" fill="url(#contact)"/><ellipse id="caustic-spot" cx="16" cy="3" rx="46" ry="6" fill="url(#caustic)"/></g>
+    <g clip-path="url(#body-clip)">
+      <g id="inside">
+        <rect x="-300" y="-400" width="600" height="600" fill="url(#jelly-core)"/>
+        <rect x="-300" y="-400" width="600" height="600" fill="url(#jelly-hue)"/>
+        <rect x="-300" y="-400" width="600" height="600" fill="url(#jelly-scatter)"/>
+        <rect x="-300" y="-400" width="600" height="600" fill="url(#jelly-sheen)"/>
+      </g>
+      <g class="depth"><path stroke-width="30"/><path stroke-width="19"/><path stroke-width="10"/></g>
+      <path id="rim" fill="none" stroke="url(#jelly-rim)" stroke-width="5"/>
+      <g id="inside-front">
+        <g id="emblem">
+          <circle r="20" fill="#fff" fill-opacity=".9"/>
+          <circle r="16.6" fill="none" stroke="#f26d5b" stroke-width="2.2"/>
+          <path d="M0-5.5C-3-8-7-8.4-10-7.6V6C-7 5.2-3 5.6 0 8 3 5.6 7 5.2 10 6V-7.6C7-8.4 3-8 0-5.5Z" fill="#f26d5b"/>
+          <path d="M0-5.5V8" stroke="#fff" stroke-width="1.6"/>
+        </g>
+        <g id="bubbles"></g>
+      </g>
+    </g>
+    <path id="outline"/>
+    <path id="gloss" fill="url(#jelly-gloss)"/>
+    <ellipse id="gloss-dot" rx="3.6" ry="5.6" fill="#fff" fill-opacity=".92"/>
+    <path id="bounce" fill="#fff" fill-opacity=".6"/>
+    <path id="tip-gloss" fill="#fff" fill-opacity=".85"/>
+    <g id="face">
+      <ellipse class="cheek" cx="-45" cy="17" rx="14" ry="9" fill="url(#blush)"/>
+      <ellipse class="cheek" cx="45" cy="17" rx="14" ry="9" fill="url(#blush)"/>
+      <g id="eye-left"><g clip-path="url(#lid-left)"><g class="ball"><ellipse rx="11.5" ry="14.5" fill="url(#eye-fill)"/><ellipse cy="8" rx="7" ry="4.6" class="eye-glow"/><g class="glints"><circle cx="-3.6" cy="-5.6" r="4.3" fill="#fff"/><circle cx="4.2" cy="4" r="2" fill="#fff" fill-opacity=".85"/></g></g></g><path class="lid-line"/><path class="arc"/></g>
+      <g id="eye-right"><g clip-path="url(#lid-right)"><g class="ball"><ellipse rx="11.5" ry="14.5" fill="url(#eye-fill)"/><ellipse cy="8" rx="7" ry="4.6" class="eye-glow"/><g class="glints"><circle cx="-3.6" cy="-5.6" r="4.3" fill="#fff"/><circle cx="4.2" cy="4" r="2" fill="#fff" fill-opacity=".85"/></g></g></g><path class="lid-line"/><path class="arc"/></g>
+      <path id="brow-left" class="brow" d="M-8 0Q0-3.5 8 0"/>
+      <path id="brow-right" class="brow" d="M-8 0Q0-3.5 8 0"/>
+      <g id="mouth"><path id="mouth-path"/><g clip-path="url(#mouth-clip)"><ellipse id="tongue" cy="11" rx="7" ry="5"/></g></g>
+    </g>
+    <g id="snooze"><text>z</text><text>z</text><text>z</text></g>
+    <path id="hit"/>
+  </svg>
+</div>
+<div id="balloon" role="status" data-tone="normal">
+  <svg aria-hidden="true">
+    <defs>
+      <pattern id="halftone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.5" cy="2.5" r="1.7"/></pattern>
+    </defs>
+    <path id="balloon-shadow"/><path id="balloon-fill"/><path id="balloon-line"/>
+  </svg>
+  <p><span id="balloon-shout"></span><span id="balloon-text"></span></p>
+</div>
+<div id="strip" role="group" aria-label="Controlos do protótipo">
+  <fieldset id="expressions">
+    <legend>Expressão</legend>
+    <label><input type="radio" name="expression" value="idle" checked><span>Normal</span></label>
+    <label><input type="radio" name="expression" value="happy"><span>Feliz</span></label>
+    <label><input type="radio" name="expression" value="focused"><span>Focado</span></label>
+    <label><input type="radio" name="expression" value="sleepy"><span>Com sono</span></label>
+    <label><input type="radio" name="expression" value="stern"><span>Severo</span></label>
+  </fieldset>
+  <hr>
+  <button type="button" id="speak">Falar</button>
+  <button type="button" id="distract">Abrir distração</button>
+  <hr>
+  <button type="button" id="emblem-toggle" aria-pressed="false">Emblema</button>
+  <button type="button" id="backdrop-toggle" aria-pressed="false">Fundo escuro</button>
+</div>
+<script>
+'use strict';
+const SIM_STEP = 1 / 240;
+const MAX_CATCH_UP = 0.1;
+const CALM_RENDER_INTERVAL = 1 / 30;
+const POINT_COUNT = 56;
+const MAX_STRAIN = 0.62;
+const TAU = Math.PI * 2;
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const byId = (id) => document.getElementById(id);
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const lerp = (from, to, amount) => from + (to - from) * amount;
+const approach = (value, target, rate, dt) => target + (value - target) * Math.exp(-rate * dt);
+const smoothstep = (value) => {
+  const t = clamp(value, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const fixed = (value) => value.toFixed(2);
+const matrix = (a, b, c, d, e, f) => `matrix(${a.toFixed(4)} ${b.toFixed(4)} ${c.toFixed(4)} ${d.toFixed(4)} ${fixed(e)} ${fixed(f)})`;
+
+function closedCurve(points) {
+  const count = points.length;
+  let d = `M${fixed(points[0].x)} ${fixed(points[0].y)}`;
+  for (let i = 0; i < count; i += 1) {
+    const before = points[(i + count - 1) % count];
+    const start = points[i];
+    const end = points[(i + 1) % count];
+    const after = points[(i + 2) % count];
+    d += `C${fixed(start.x + (end.x - before.x) / 6)} ${fixed(start.y + (end.y - before.y) / 6)} ${fixed(end.x - (after.x - start.x) / 6)} ${fixed(end.y - (after.y - start.y) / 6)} ${fixed(end.x)} ${fixed(end.y)}`;
+  }
+  return `${d}Z`;
+}
+
+function sampleRestShape(pathData) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', pathData);
+  const length = path.getTotalLength();
+  return Array.from({ length: POINT_COUNT }, (_, i) => {
+    const { x, y } = path.getPointAtLength((length * i) / POINT_COUNT);
+    return { x, y };
+  });
+}
+
+function polygonArea(points) {
+  let sum = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const next = points[(i + 1) % points.length];
+    sum += points[i].x * next.y - next.x * points[i].y;
+  }
+  return sum / 2;
+}
+
+class SoftBody {
+  constructor(restPath, features, tuning) {
+    this.tuning = tuning;
+    this.rest = sampleRestShape(restPath);
+    this.restArea = polygonArea(this.rest);
+    this.height = -Math.min(...this.rest.map((point) => point.y));
+    this.halfWidth = Math.max(...this.rest.map((point) => point.x));
+    this.center = {
+      x: this.rest.reduce((sum, point) => sum + point.x, 0) / POINT_COUNT,
+      y: this.rest.reduce((sum, point) => sum + point.y, 0) / POINT_COUNT,
+    };
+    this.featureWeights = this.rest.map((point) => {
+      let weight = 0;
+      let side = 1;
+      for (const feature of features) {
+        const distance = Math.hypot(point.x - feature.x, point.y - feature.y);
+        const candidate = Math.exp(-((distance / feature.reach) ** 2));
+        if (candidate > weight) {
+          weight = candidate;
+          side = feature.side;
+        }
+      }
+      return { weight, side };
+    });
+    this.plantedStiffness = this.rest.map((point, i) => {
+      const rise = smoothstep(-point.y / this.height);
+      return lerp(tuning.stiffnessBase, tuning.stiffnessTop, rise) * (1 - 0.45 * this.featureWeights[i].weight);
+    });
+    this.gripStiffness = this.plantedStiffness.slice();
+    this.points = this.rest.map(({ x, y }) => ({ x, y, vx: 0, vy: 0, previousX: x, previousY: y, targetX: x, targetY: y, fx: 0, fy: 0 }));
+    this.shape = this.rest.map(({ x, y }) => ({ x, y, nx: 0, ny: 0 }));
+    this.energy = 0;
+    this.fitInverse = this.computeFitInverse();
+  }
+
+  computeFitInverse() {
+    let xx = 0;
+    let xy = 0;
+    let yy = 0;
+    for (const point of this.rest) {
+      const x = point.x - this.center.x;
+      const y = point.y - this.center.y;
+      xx += x * x;
+      xy += x * y;
+      yy += y * y;
+    }
+    const determinant = xx * yy - xy * xy;
+    return { xx: yy / determinant, xy: -xy / determinant, yy: xx / determinant };
+  }
+
+  grabAt(x, y) {
+    const { gripNear, gripFar } = this.tuning;
+    const reach = this.height * 1.15;
+    this.gripStiffness = this.rest.map((point) => lerp(gripNear, gripFar, smoothstep(Math.hypot(point.x - x, point.y - y) / reach)));
+  }
+
+  kick(vx, vy) {
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const rise = -this.rest[i].y / this.height;
+      this.points[i].vx += vx * rise;
+      this.points[i].vy += vy * rise;
+    }
+  }
+
+  land(speed) {
+    const impact = speed * this.tuning.impact;
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const rise = -this.rest[i].y / this.height;
+      this.points[i].vy += impact * rise;
+      this.points[i].vx += impact * 0.75 * (this.rest[i].x / this.halfWidth) * (1 - rise * 0.6);
+    }
+  }
+
+  updateTargets(pose, drive) {
+    const speed = Math.hypot(drive.vx, drive.vy);
+    const stretch = 1 + this.tuning.stretch * Math.tanh(speed / 1400) * drive.airborne * drive.liveliness;
+    const ux = speed > 1 ? drive.vx / speed : 0;
+    const uy = speed > 1 ? drive.vy / speed : 1;
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const rest = this.rest[i];
+      const feature = this.featureWeights[i];
+      const rise = -rest.y / this.height;
+      const x = rest.x * pose.scaleX + pose.lean * rise * rise + feature.weight * feature.side * pose.featureX - this.center.x;
+      const y = rest.y * pose.scaleY + feature.weight * pose.featureY - this.center.y;
+      const along = x * ux + y * uy;
+      const across = -x * uy + y * ux;
+      const stretchedAlong = along * stretch;
+      const stretchedAcross = across / stretch;
+      this.points[i].targetX = this.center.x + stretchedAlong * ux - stretchedAcross * uy;
+      this.points[i].targetY = this.center.y + stretchedAlong * uy + stretchedAcross * ux;
+    }
+  }
+
+  step(dt, pose, drive) {
+    const { tuning, points } = this;
+    this.updateTargets(pose, drive);
+    const pressure = (tuning.pressure * (this.restArea * pose.scaleX * pose.scaleY - polygonArea(points))) / this.restArea;
+    const direction = Math.sign(this.restArea);
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const point = points[i];
+      const before = points[(i + POINT_COUNT - 1) % POINT_COUNT];
+      const after = points[(i + 1) % POINT_COUNT];
+      const stiffness = lerp(this.plantedStiffness[i], this.gripStiffness[i], drive.grip);
+      const damping = 2 * tuning.damping * Math.sqrt(stiffness);
+      const offsetX = point.x - point.targetX;
+      const offsetY = point.y - point.targetY;
+      const hardening = 1 + 3 * ((offsetX * offsetX + offsetY * offsetY) / (tuning.maxOffset * tuning.maxOffset));
+      const neighbourX = (before.x - before.targetX + after.x - after.targetX) / 2 - offsetX;
+      const neighbourY = (before.y - before.targetY + after.y - after.targetY) / 2 - offsetY;
+      const tangentX = after.x - before.x;
+      const tangentY = after.y - before.y;
+      const tangentLength = Math.hypot(tangentX, tangentY) || 1;
+      const sag = drive.grip * tuning.sag * (1 - clamp(stiffness / tuning.gripNear, 0, 1)) * drive.liveliness;
+      point.fx = -stiffness * hardening * offsetX - damping * point.vx + tuning.cohesion * neighbourX
+        + tuning.viscosity * ((before.vx + after.vx) / 2 - point.vx) - drive.ax
+        + (pressure * direction * tangentY) / tangentLength;
+      point.fy = -stiffness * hardening * offsetY - damping * point.vy + tuning.cohesion * neighbourY
+        + tuning.viscosity * ((before.vy + after.vy) / 2 - point.vy) - drive.ay
+        - (pressure * direction * tangentX) / tangentLength + sag;
+    }
+    for (const point of points) {
+      point.previousX = point.x;
+      point.previousY = point.y;
+      point.vx += point.fx * dt;
+      point.vy += point.fy * dt;
+      point.x += point.vx * dt;
+      point.y += point.vy * dt;
+      this.limitOffset(point);
+      this.restOnFloor(point, drive.lift);
+    }
+    this.limitStrain();
+    let energy = 0;
+    for (const point of points) {
+      this.restOnFloor(point, drive.lift);
+      energy += point.vx * point.vx + point.vy * point.vy;
+    }
+    this.energy = energy / POINT_COUNT;
+  }
+
+  restOnFloor(point, floor) {
+    if (point.y <= floor) return;
+    point.y = floor;
+    point.vy = Math.min(0, point.vy);
+    point.vx *= 0.985;
+  }
+
+  limitStrain() {
+    const { points } = this;
+    let worst = 0;
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const first = points[i];
+      const offsetX = first.x - first.targetX;
+      const offsetY = first.y - first.targetY;
+      for (let j = i + 1; j < POINT_COUNT; j += 1) {
+        const second = points[j];
+        const strainX = offsetX - second.x + second.targetX;
+        const strainY = offsetY - second.y + second.targetY;
+        const spanX = first.targetX - second.targetX;
+        const spanY = first.targetY - second.targetY;
+        const strain = (strainX * strainX + strainY * strainY) / (spanX * spanX + spanY * spanY);
+        if (strain > worst) worst = strain;
+      }
+    }
+    if (worst <= MAX_STRAIN * MAX_STRAIN) return;
+    const keep = MAX_STRAIN / Math.sqrt(worst);
+    const mean = { x: 0, y: 0, vx: 0, vy: 0 };
+    for (const point of points) {
+      mean.x += (point.x - point.targetX) / POINT_COUNT;
+      mean.y += (point.y - point.targetY) / POINT_COUNT;
+      mean.vx += point.vx / POINT_COUNT;
+      mean.vy += point.vy / POINT_COUNT;
+    }
+    for (const point of points) {
+      point.x = point.targetX + lerp(mean.x, point.x - point.targetX, keep);
+      point.y = point.targetY + lerp(mean.y, point.y - point.targetY, keep);
+      point.vx = lerp(mean.vx, point.vx, keep);
+      point.vy = lerp(mean.vy, point.vy, keep);
+    }
+  }
+
+  limitOffset(point) {
+    const offsetX = point.x - point.targetX;
+    const offsetY = point.y - point.targetY;
+    const distance = Math.hypot(offsetX, offsetY);
+    const limit = this.tuning.maxOffset;
+    if (distance <= limit) return;
+    const nx = offsetX / distance;
+    const ny = offsetY / distance;
+    point.x = point.targetX + nx * limit;
+    point.y = point.targetY + ny * limit;
+    const outward = point.vx * nx + point.vy * ny;
+    if (outward > 0) {
+      point.vx -= outward * nx;
+      point.vy -= outward * ny;
+    }
+  }
+
+  interpolate(alpha) {
+    const { shape, points } = this;
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      shape[i].x = lerp(points[i].previousX, points[i].x, alpha);
+      shape[i].y = lerp(points[i].previousY, points[i].y, alpha);
+    }
+    const direction = Math.sign(this.restArea);
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const before = shape[(i + POINT_COUNT - 1) % POINT_COUNT];
+      const after = shape[(i + 1) % POINT_COUNT];
+      const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+      shape[i].nx = (direction * (after.y - before.y)) / length;
+      shape[i].ny = (-direction * (after.x - before.x)) / length;
+    }
+  }
+
+  fitAffine() {
+    let meanX = 0;
+    let meanY = 0;
+    for (const point of this.shape) {
+      meanX += point.x / POINT_COUNT;
+      meanY += point.y / POINT_COUNT;
+    }
+    let pxx = 0;
+    let pxy = 0;
+    let pyx = 0;
+    let pyy = 0;
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const rx = this.rest[i].x - this.center.x;
+      const ry = this.rest[i].y - this.center.y;
+      const px = this.shape[i].x - meanX;
+      const py = this.shape[i].y - meanY;
+      pxx += px * rx;
+      pxy += px * ry;
+      pyx += py * rx;
+      pyy += py * ry;
+    }
+    const inverse = this.fitInverse;
+    const a = pxx * inverse.xx + pxy * inverse.xy;
+    const c = pxx * inverse.xy + pxy * inverse.yy;
+    const b = pyx * inverse.xx + pyy * inverse.xy;
+    const d = pyx * inverse.xy + pyy * inverse.yy;
+    return { a, b, c, d, e: meanX - a * this.center.x - c * this.center.y, f: meanY - b * this.center.x - d * this.center.y };
+  }
+
+  dotTransform(angle, inset) {
+    let nearest = 0;
+    let smallest = Infinity;
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const pointAngle = Math.atan2(this.rest[i].y - this.center.y, this.rest[i].x - this.center.x);
+      const gap = Math.abs(Math.atan2(Math.sin(pointAngle - angle), Math.cos(pointAngle - angle)));
+      if (gap < smallest) {
+        smallest = gap;
+        nearest = i;
+      }
+    }
+    const { x, y, nx, ny } = this.shape[nearest];
+    return `translate(${fixed(x - nx * inset)} ${fixed(y - ny * inset)}) rotate(${fixed((Math.atan2(ny, nx) * 180) / Math.PI)})`;
+  }
+
+  ribbon(fromAngle, toAngle, inset, thickness) {
+    const { shape, rest, center } = this;
+    const selected = [];
+    for (let i = 0; i < POINT_COUNT; i += 1) {
+      const angle = Math.atan2(rest[i].y - center.y, rest[i].x - center.x);
+      const progress = (((angle - fromAngle) % TAU) + TAU) % TAU / ((((toAngle - fromAngle) % TAU) + TAU) % TAU);
+      if (progress <= 1) selected.push({ point: shape[i], progress });
+    }
+    selected.sort((first, second) => first.progress - second.progress);
+    const outer = [];
+    const inner = [];
+    const last = selected.length - 1;
+    selected.forEach(({ point }, i) => {
+      const half = (thickness / 2) * Math.sin((Math.PI * (i + 0.5)) / (last + 1)) ** 0.55;
+      outer.push({ x: point.x - point.nx * (inset - half), y: point.y - point.ny * (inset - half) });
+      inner.push({ x: point.x - point.nx * (inset + half), y: point.y - point.ny * (inset + half) });
+    });
+    return closedCurve(outer.concat(inner.reverse()));
+  }
+}
+
+class SpeechBalloon {
+  constructor(design) {
+    this.design = design;
+    this.element = byId('balloon');
+    this.shout = byId('balloon-shout');
+    this.text = byId('balloon-text');
+    this.shadowPath = byId('balloon-shadow');
+    this.fillPath = byId('balloon-fill');
+    this.linePath = byId('balloon-line');
+    this.visible = false;
+    this.scale = 0;
+    this.scaleVelocity = 0;
+    this.remaining = 0;
+    this.side = null;
+    this.x = 0;
+    this.y = 0;
+    this.stern = false;
+  }
+
+  say(message) {
+    this.stern = message.tone === 'stern';
+    this.shout.textContent = message.shout ?? '';
+    this.text.textContent = message.text;
+    this.element.dataset.tone = message.tone;
+    this.width = this.element.offsetWidth;
+    this.height = this.element.offsetHeight;
+    this.remaining = 1.9 + (message.text.length + (message.shout ?? '').length) * 0.052;
+    this.talkTime = 0.5 + message.text.length * 0.022;
+    this.visible = true;
+    this.side = null;
+    this.scale = reducedMotion.matches ? 1 : 0.2;
+    this.scaleVelocity = 0;
+  }
+
+  dismiss() {
+    this.visible = false;
+  }
+
+  get isTalking() {
+    return this.visible && this.talkTime > 0;
+  }
+
+  step(dt, subject, bounds) {
+    if (!this.visible && this.scale <= 0.001) return;
+    if (this.visible) {
+      this.remaining -= dt;
+      this.talkTime -= dt;
+      if (this.remaining <= 0) this.dismiss();
+    }
+    if (reducedMotion.matches) {
+      this.scale = this.visible ? 1 : 0;
+    } else {
+      const { popStiffness, popDamping } = this.design;
+      this.scaleVelocity += ((this.visible ? 1 : 0) - this.scale) * popStiffness * dt - this.scaleVelocity * popDamping * dt;
+      this.scale = Math.max(0, this.scale + this.scaleVelocity * dt);
+      if (!this.visible && this.scale < 0.05) this.scale = 0;
+    }
+    if (this.scale === 0) this.clear();
+    else this.place(dt, subject, bounds);
+  }
+
+  clear() {
+    this.shout.textContent = '';
+    this.text.textContent = '';
+    this.scaleVelocity = 0;
+  }
+
+  candidates(subject) {
+    const { width, height } = this;
+    const beside = subject.halfWidth + 46 + width / 2;
+    const diagonal = subject.halfWidth * 0.3 + width / 2;
+    const raised = -subject.height - height / 2 - 20;
+    return {
+      right: { x: subject.x + diagonal, y: subject.y + raised },
+      left: { x: subject.x - diagonal, y: subject.y + raised },
+      besideRight: { x: subject.x + beside, y: subject.y - subject.height * 0.62 },
+      besideLeft: { x: subject.x - beside, y: subject.y - subject.height * 0.62 },
+      above: { x: subject.x, y: subject.y - subject.height - 42 - height / 2 },
+      below: { x: subject.x, y: subject.y + 44 + height / 2 },
+    };
+  }
+
+  place(dt, subject, bounds) {
+    const halfWidth = this.width / 2 + 20;
+    const halfHeight = this.height / 2 + 20;
+    let best = null;
+    Object.entries(this.candidates(subject)).forEach(([side, ideal], preference) => {
+      const x = clamp(ideal.x, bounds.left + halfWidth, Math.max(bounds.left + halfWidth, bounds.right - halfWidth));
+      const y = clamp(ideal.y, bounds.top + halfHeight, Math.max(bounds.top + halfHeight, bounds.bottom - halfHeight));
+      const overlapX = Math.max(0, halfWidth + subject.halfWidth * 0.82 - Math.abs(x - subject.x));
+      const overlapY = Math.max(0, halfHeight + subject.height * 0.45 - Math.abs(y - (subject.y - subject.height * 0.45)));
+      const cost = Math.hypot(x - ideal.x, y - ideal.y) + overlapX * overlapY * 0.05 + preference * 14 - (side === this.side ? 45 : 0);
+      if (!best || cost < best.cost) best = { side, x, y, cost };
+    });
+    if (best.side !== this.side) {
+      if (this.side && !reducedMotion.matches) this.scale = Math.min(this.scale, 0.62);
+      this.side = best.side;
+      this.x = best.x;
+      this.y = best.y;
+    }
+    this.x = approach(this.x, best.x, 26, dt);
+    this.y = approach(this.y, best.y, 26, dt);
+    this.tail = this.aimTail(subject);
+  }
+
+  aimTail(subject) {
+    const faceX = subject.x;
+    const faceY = subject.y - subject.height * 0.5;
+    const dx = this.x - faceX;
+    const dy = this.y - faceY;
+    const reach = 1 / Math.hypot(dx / (subject.halfWidth * 0.94), dy / (subject.height * 0.55));
+    const edge = Math.min(1, reach);
+    return { x: faceX + dx * edge - this.x, y: faceY + dy * edge - this.y };
+  }
+
+  render() {
+    this.element.style.opacity = this.scale > 0 ? 1 : 0;
+    if (this.scale <= 0 || !this.tail) return;
+    const outline = this.design.outline(this.width / 2, this.height / 2, this.tail, this.stern);
+    this.shadowPath.setAttribute('d', outline);
+    this.fillPath.setAttribute('d', outline);
+    this.linePath.setAttribute('d', outline);
+    this.element.style.transformOrigin = `${fixed(this.width / 2 + this.tail.x)}px ${fixed(this.height / 2 + this.tail.y)}px`;
+    this.element.style.transform = `translate3d(${fixed(this.x - this.width / 2)}px, ${fixed(this.y - this.height / 2)}px, 0) scale(${this.scale.toFixed(3)})`;
+  }
+}
+
+function superellipsePoint(parameter, halfWidth, halfHeight, exponent) {
+  const cos = Math.cos(parameter);
+  const sin = Math.sin(parameter);
+  return {
+    x: halfWidth * Math.sign(cos) * Math.abs(cos) ** (2 / exponent),
+    y: halfHeight * Math.sign(sin) * Math.abs(sin) ** (2 / exponent),
+  };
+}
+
+function tailRootParameter(halfWidth, halfHeight, tail, exponent) {
+  const fromSide = Math.abs(tail.y) < halfHeight * 0.8;
+  const x = fromSide ? Math.sign(tail.x) * halfWidth : clamp(tail.x * 0.66, -halfWidth * 0.6, halfWidth * 0.6);
+  const y = fromSide ? clamp(tail.y * 0.6, -halfHeight * 0.4, halfHeight * 0.4) : Math.sign(tail.y) * halfHeight;
+  const power = exponent / 2;
+  return Math.atan2(Math.sign(y) * Math.abs(y / halfHeight) ** power, Math.sign(x) * Math.abs(x / halfWidth) ** power);
+}
+
+function roundBalloonOutline(halfWidth, halfHeight, tail, exponent, tailHalfWidth, bend) {
+  const root = tailRootParameter(halfWidth, halfHeight, tail, exponent);
+  const center = superellipsePoint(root, halfWidth, halfHeight, exponent);
+  const edgeAt = (direction) => {
+    let offset = 0;
+    let point = center;
+    while (offset < 1 && Math.hypot(point.x - center.x, point.y - center.y) < tailHalfWidth) {
+      offset += 0.01;
+      point = superellipsePoint(root + direction * offset, halfWidth, halfHeight, exponent);
+    }
+    return offset;
+  };
+  const start = root + edgeAt(1);
+  const sweep = TAU - edgeAt(1) - edgeAt(-1);
+  const steps = 120;
+  let d = '';
+  for (let i = 0; i <= steps; i += 1) {
+    const point = superellipsePoint(start + (sweep * i) / steps, halfWidth, halfHeight, exponent);
+    d += `${i ? 'L' : 'M'}${fixed(point.x)} ${fixed(point.y)}`;
+  }
+  const first = superellipsePoint(start, halfWidth, halfHeight, exponent);
+  const last = superellipsePoint(start + sweep, halfWidth, halfHeight, exponent);
+  const length = Math.hypot(tail.x - center.x, tail.y - center.y) || 1;
+  const curve = bend * (tail.x < center.x ? 1 : -1);
+  const bendX = (-(tail.y - center.y) / length) * curve;
+  const bendY = ((tail.x - center.x) / length) * curve;
+  const control = (edge) => `${fixed(lerp(edge.x, tail.x, 0.5) + bendX)} ${fixed(lerp(edge.y, tail.y, 0.5) + bendY)}`;
+  return `${d}Q${control(last)} ${fixed(tail.x)} ${fixed(tail.y)}Q${control(first)} ${fixed(first.x)} ${fixed(first.y)}Z`;
+}
+
+function burstBalloonOutline(halfWidth, halfHeight, tail, spikes, reach, curved) {
+  const exponent = 2.7;
+  const root = tailRootParameter(halfWidth, halfHeight, tail, exponent);
+  const valleyAt = (index) => superellipsePoint(root + (TAU * (index + 0.5)) / spikes, halfWidth, halfHeight, exponent);
+  const start = valleyAt(-1);
+  let d = `M${fixed(start.x)} ${fixed(start.y)}`;
+  for (let i = 0; i < spikes; i += 1) {
+    const parameter = root + (TAU * i) / spikes;
+    const base = superellipsePoint(parameter, halfWidth, halfHeight, exponent);
+    const normalLength = Math.hypot(Math.cos(parameter), Math.sin(parameter) * 1.35);
+    const extra = reach * (0.8 + 0.35 * Math.sin(i * 2.4 + 1));
+    const tip = i === 0 ? tail : {
+      x: base.x + (Math.cos(parameter) / normalLength) * extra,
+      y: base.y + ((Math.sin(parameter) * 1.35) / normalLength) * extra,
+    };
+    const valley = valleyAt(i);
+    if (curved) {
+      const before = valleyAt(i - 1);
+      const sag = i === 0 ? 0 : 0.3;
+      const control = (edge) => `${fixed((edge.x + tip.x) / 2 - (tip.x - base.x) * sag)} ${fixed((edge.y + tip.y) / 2 - (tip.y - base.y) * sag)}`;
+      d += `Q${control(before)} ${fixed(tip.x)} ${fixed(tip.y)}Q${control(valley)} ${fixed(valley.x)} ${fixed(valley.y)}`;
+    } else {
+      d += `L${fixed(tip.x)} ${fixed(tip.y)}L${fixed(valley.x)} ${fixed(valley.y)}`;
+    }
+  }
+  return `${d}Z`;
+}
+
+class Buddy {
+  constructor(design) {
+    this.design = design;
+    this.body = new SoftBody(design.restPath, design.features, design.tuning);
+    this.balloon = new SpeechBalloon(design.balloon);
+    this.element = byId('buddy');
+    this.time = 0;
+    this.lift = 0;
+    this.liftVelocity = 0;
+    this.grip = 0;
+    this.crouch = 0;
+    this.opacity = 1;
+    this.position = this.homePosition();
+    this.velocity = { x: 0, y: 0 };
+    this.driver = { x: this.position.x, y: this.position.y, vx: 0, vy: 0 };
+    this.drag = null;
+    this.restingTarget = null;
+    this.liftIsScripted = false;
+    this.scriptedLean = 0;
+    this.breathPhase = 0;
+    this.behaviour = null;
+    this.wasGrabbed = false;
+    this.expression = 'idle';
+    this.pose = { ...design.expressions.idle };
+    this.gaze = { x: 0, y: 0 };
+    this.lookAt = null;
+    this.cursor = null;
+    this.cursorMovedAt = -10;
+    this.glance = { x: 0, y: 0, until: 0 };
+    this.blink = { startsAt: 2, amount: 0 };
+    this.emblemAmount = 0;
+    this.emblemShown = false;
+    this.wakeUntil = 2;
+  }
+
+  get liveliness() {
+    return reducedMotion.matches ? 0.12 : 1;
+  }
+
+  get isSettled() {
+    return !this.drag && this.lift === 0;
+  }
+
+  get isCalm() {
+    return !this.drag && !this.behaviour && !this.balloon.visible && this.balloon.scale === 0 && this.lift === 0 && this.time > this.wakeUntil && this.body.energy < 30;
+  }
+
+  bounds() {
+    return { left: 0, top: 0, right: innerWidth, bottom: byId('strip').getBoundingClientRect().top - 6 };
+  }
+
+  clampPosition(point) {
+    const bounds = this.stageBounds;
+    const halfWidth = this.body.halfWidth + 6;
+    return {
+      x: clamp(point.x, halfWidth, Math.max(halfWidth, bounds.right - halfWidth)),
+      y: clamp(point.y, this.body.height + 6, Math.max(this.body.height + 6, bounds.bottom - 4)),
+    };
+  }
+
+  homePosition() {
+    this.stageBounds = this.bounds();
+    const notes = byId('notes').getBoundingClientRect();
+    return this.clampPosition({ x: notes.right - 34, y: notes.bottom - 44 });
+  }
+
+  resize() {
+    this.stageBounds = this.bounds();
+    this.position = this.clampPosition(this.position);
+    this.wake();
+  }
+
+  wake() {
+    this.wakeUntil = this.time + 1.5;
+  }
+
+  setExpression(name) {
+    if (this.expression === name) return;
+    this.expression = name;
+    this.wake();
+    if (reducedMotion.matches) return;
+    const { kick } = this.design.expressions[name];
+    if (kick) this.body.kick(kick.x, kick.y);
+  }
+
+  say(message) {
+    this.balloon.say(message);
+    this.wake();
+  }
+
+  grab(clientX, clientY) {
+    const localX = clientX - this.position.x;
+    const localY = clientY - (this.position.y - this.lift);
+    this.body.grabAt(localX, localY);
+    this.drag = { offsetX: localX, offsetY: localY, x: clientX, y: clientY };
+    this.wasGrabbed = true;
+    this.crouch = 0;
+    this.opacity = 1;
+    this.liftIsScripted = false;
+    this.scriptedLean = 0;
+    this.wake();
+  }
+
+  dragTo(clientX, clientY) {
+    if (!this.drag) return;
+    this.drag.x = clientX;
+    this.drag.y = clientY;
+  }
+
+  release() {
+    if (!this.drag) return;
+    this.restingTarget = this.dragTarget();
+    this.drag = null;
+    this.wake();
+  }
+
+  dragTarget() {
+    return this.clampPosition({ x: this.drag.x - this.drag.offsetX, y: this.drag.y - this.drag.offsetY + this.lift });
+  }
+
+  consumeGrab() {
+    const grabbed = this.wasGrabbed;
+    this.wasGrabbed = false;
+    return grabbed;
+  }
+
+  teleport(point) {
+    this.position = { ...point };
+    this.velocity = { x: 0, y: 0 };
+    this.driver = { x: point.x, y: point.y - this.lift, vx: 0, vy: 0 };
+  }
+
+  step(dt) {
+    this.time += dt;
+    const recovering = this.wasGrabbed && (this.lift > 0 || this.restingTarget);
+    if (this.behaviour && !this.drag && !recovering && this.behaviour.next(dt).done) this.behaviour = null;
+    this.moveBody(dt);
+    const drive = this.measureDrive(dt);
+    this.easePose(dt);
+    this.breathPhase = (this.breathPhase + dt * TAU * this.pose.breathRate) % TAU;
+    this.body.step(dt, this.composePose(), drive);
+    this.updateGaze(dt);
+    this.updateBlink(dt);
+    this.emblemAmount = approach(this.emblemAmount, this.emblemShown ? 1 : 0, 9, dt);
+    this.balloon.step(dt, { x: this.position.x, y: this.position.y - this.lift, halfWidth: this.body.halfWidth, height: this.body.height }, this.stageBounds);
+  }
+
+  moveBody(dt) {
+    const target = this.drag ? this.dragTarget() : this.restingTarget;
+    if (target) {
+      const rate = this.design.tuning.followRate;
+      this.velocity.x += (rate * rate * (target.x - this.position.x) - 2 * rate * this.velocity.x) * dt;
+      this.velocity.y += (rate * rate * (target.y - this.position.y) - 2 * rate * this.velocity.y) * dt;
+      this.position.x += this.velocity.x * dt;
+      this.position.y += this.velocity.y * dt;
+      if (!this.drag && Math.hypot(target.x - this.position.x, target.y - this.position.y) < 0.05) this.restingTarget = null;
+    } else {
+      this.velocity.x = 0;
+      this.velocity.y = 0;
+    }
+    this.grip = approach(this.grip, this.drag ? 1 : 0, this.drag ? 30 : 22, dt);
+    if (this.drag) {
+      this.lift = approach(this.lift, this.design.tuning.dragLift, 14, dt);
+      this.liftVelocity = 0;
+    } else if (!this.liftIsScripted && this.lift > 0) {
+      this.liftVelocity -= this.design.tuning.gravity * dt;
+      this.lift += this.liftVelocity * dt;
+      if (this.lift <= 0) {
+        this.body.land(-this.liftVelocity * this.liveliness);
+        this.lift = 0;
+        this.liftVelocity = 0;
+      }
+    }
+  }
+
+  measureDrive(dt) {
+    const { inertia, inertiaTime, maxDriveSpeed } = this.design.tuning;
+    const worldY = this.position.y - this.lift;
+    let vx = (this.position.x - this.driver.x) / dt;
+    let vy = (worldY - this.driver.y) / dt;
+    this.driver.x = this.position.x;
+    this.driver.y = worldY;
+    const speed = Math.hypot(vx, vy);
+    if (speed > 0) {
+      const limited = (maxDriveSpeed * Math.tanh(speed / maxDriveSpeed)) / speed;
+      vx *= limited;
+      vy *= limited;
+    }
+    const gapX = vx - this.driver.vx;
+    const gapY = vy - this.driver.vy;
+    const blend = 1 - Math.exp(-dt / inertiaTime);
+    this.driver.vx += gapX * blend;
+    this.driver.vy += gapY * blend;
+    const gain = (inertia * this.liveliness * blend) / dt;
+    return {
+      ax: gapX * gain,
+      ay: gapY * gain,
+      vx: this.driver.vx,
+      vy: this.driver.vy,
+      grip: this.grip,
+      lift: this.lift,
+      airborne: Math.max(this.grip, clamp(this.lift / 20, 0, 1)),
+      liveliness: this.liveliness,
+    };
+  }
+
+  easePose(dt) {
+    const target = this.design.expressions[this.expression];
+    for (const key of Object.keys(this.pose)) {
+      if (typeof target[key] === 'number') this.pose[key] = approach(this.pose[key], target[key], 11, dt);
+    }
+  }
+
+  composePose() {
+    const { pose, crouch } = this;
+    const breath = reducedMotion.matches ? 0 : Math.sin(this.breathPhase) * pose.breathDepth;
+    return {
+      scaleX: pose.scaleX * (1 - breath * 0.6) * (1 + 0.13 * crouch),
+      scaleY: pose.scaleY * (1 + breath) * (1 - 0.2 * crouch),
+      lean: this.scriptedLean,
+      featureX: pose.featureX,
+      featureY: pose.featureY,
+    };
+  }
+
+  updateGaze(dt) {
+    let x = 0;
+    let y = 0;
+    const focus = this.lookAt ?? (this.time - this.cursorMovedAt < 5 ? this.cursor : null);
+    if (focus) {
+      const dx = focus.x - this.position.x;
+      const dy = focus.y - (this.position.y - this.lift - this.body.height * 0.5);
+      const distance = Math.hypot(dx, dy) || 1;
+      const strength = Math.tanh(distance / 170);
+      x = (dx / distance) * strength;
+      y = (dy / distance) * strength;
+    } else {
+      if (this.time > this.glance.until) {
+        const rests = Math.random() < 0.55;
+        this.glance = { x: rests ? 0 : Math.random() * 1.4 - 0.7, y: rests ? 0 : Math.random() * 0.8 - 0.4, until: this.time + 1 + Math.random() * 2.4 };
+      }
+      ({ x, y } = this.glance);
+    }
+    if (!this.lookAt && this.expression === 'focused') {
+      const line = this.time % 2.6;
+      x = x * 0.3 + (reducedMotion.matches ? 0 : (Math.floor(Math.min(line, 2.2) / 0.44) / 5 - 0.5) * 0.7);
+      y = y * 0.3 + 0.55;
+    }
+    this.gaze.x = approach(this.gaze.x, x * this.pose.gazeReach, 16, dt);
+    this.gaze.y = approach(this.gaze.y, y * this.pose.gazeReach, 16, dt);
+  }
+
+  updateBlink(dt) {
+    const elapsed = this.time - this.blink.startsAt;
+    if (elapsed < 0) {
+      this.blink.amount = 0;
+      return;
+    }
+    const { close, open } = this.design.blink;
+    if (elapsed < close) this.blink.amount = elapsed / close;
+    else if (elapsed < close + open) this.blink.amount = 1 - (elapsed - close) / open;
+    else {
+      this.blink.amount = 0;
+      this.blink.startsAt = this.time + (Math.random() < 0.16 ? 0.12 : 2.2 + Math.random() * 3.4);
+    }
+  }
+
+  render(alpha) {
+    this.body.interpolate(alpha);
+    this.element.style.transform = `translate3d(${fixed(this.position.x)}px, ${fixed(this.position.y - this.lift)}px, 0)`;
+    this.element.style.opacity = this.opacity.toFixed(3);
+    this.design.render(this);
+    this.balloon.render();
+  }
+}
+
+function* wait(seconds) {
+  let elapsed = 0;
+  while (elapsed < seconds) elapsed += yield;
+}
+
+function* settle(buddy) {
+  while (!buddy.isSettled || buddy.restingTarget) yield;
+}
+
+function* fadeTo(buddy, target) {
+  for (let elapsed = 0; elapsed < 0.18; elapsed += yield) buddy.opacity = 1 - elapsed / 0.18;
+  buddy.opacity = 1;
+  if (buddy.wasGrabbed) return;
+  buddy.teleport(target);
+  for (let elapsed = 0; elapsed < 0.18; elapsed += yield) buddy.opacity = elapsed / 0.18;
+  buddy.opacity = 1;
+}
+
+function* travelTo(buddy, target) {
+  if (reducedMotion.matches) yield* fadeTo(buddy, target);
+  else yield* buddy.design.travel(buddy, target);
+}
+
+function isNear(buddy, target) {
+  return Math.hypot(buddy.position.x - target.x, buddy.position.y - target.y) < 8;
+}
+
+function* reach(buddy, getTarget) {
+  while (!isNear(buddy, getTarget())) {
+    buddy.consumeGrab();
+    yield* travelTo(buddy, getTarget());
+    buddy.liftIsScripted = false;
+    buddy.scriptedLean = 0;
+    yield* settle(buddy);
+  }
+}
+
+const distractionWindow = {
+  element: byId('distraction'),
+  closeButton: byId('distraction-close'),
+  open() {
+    this.element.dataset.state = 'open';
+  },
+  press() {
+    this.closeButton.dataset.pressed = 'true';
+  },
+  close() {
+    this.element.dataset.state = 'closed';
+    delete this.closeButton.dataset.pressed;
+  },
+  closePoint() {
+    const x = this.element.offsetLeft + this.closeButton.offsetLeft + this.closeButton.offsetWidth / 2;
+    const y = this.element.offsetTop + this.closeButton.offsetTop + this.closeButton.offsetHeight / 2;
+    return { x, y };
+  },
+  perch(buddy) {
+    return buddy.clampPosition({ x: this.closePoint().x - buddy.body.halfWidth * 0.72, y: this.element.offsetTop + 5 });
+  },
+};
+
+function* distractionScene(buddy) {
+  const home = { ...buddy.position };
+  const originalExpression = buddy.expression;
+  const perch = () => distractionWindow.perch(buddy);
+  buddy.balloon.dismiss();
+  distractionWindow.open();
+  buddy.lookAt = distractionWindow.closePoint();
+  yield* wait(0.45);
+  buddy.setExpression('stern');
+  yield* wait(0.55);
+  yield* reach(buddy, perch);
+  buddy.lookAt = distractionWindow.closePoint();
+  yield* wait(0.55);
+  buddy.say(buddy.design.lines.distraction);
+  buddy.lookAt = null;
+  buddy.cursorMovedAt = -10;
+  buddy.glance = { x: 0, y: 0.05, until: buddy.time + 1.6 };
+  yield* wait(1.6);
+  buddy.lookAt = distractionWindow.closePoint();
+  while (buddy.balloon.visible) yield;
+  yield* reach(buddy, perch);
+  buddy.consumeGrab();
+  yield* buddy.design.closeWindow(buddy);
+  buddy.lookAt = null;
+  buddy.liftIsScripted = false;
+  buddy.scriptedLean = 0;
+  yield* settle(buddy);
+  buddy.setExpression('happy');
+  yield* wait(0.7);
+  if (!buddy.consumeGrab()) {
+    const returnPoint = buddy.clampPosition(home);
+    buddy.lookAt = { x: returnPoint.x, y: returnPoint.y - 60 };
+    yield* travelTo(buddy, returnPoint);
+  }
+  buddy.lookAt = null;
+  buddy.liftIsScripted = false;
+  buddy.scriptedLean = 0;
+  buddy.setExpression(originalExpression);
+}
+
+function setLocked(locked) {
+  byId('expressions').disabled = locked;
+  byId('speak').setAttribute('aria-disabled', String(locked));
+  byId('distract').setAttribute('aria-disabled', String(locked));
+}
+
+function* runScene(buddy) {
+  setLocked(true);
+  yield* distractionScene(buddy);
+  setLocked(false);
+}
+
+function toggleButton(button, onChange) {
+  button.addEventListener('click', () => {
+    const pressed = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(pressed));
+    onChange(pressed);
+  });
+}
+
+function bindControls(buddy) {
+  const hit = byId('hit');
+  hit.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    hit.setPointerCapture(event.pointerId);
+    buddy.grab(event.clientX, event.clientY);
+  });
+  hit.addEventListener('pointermove', (event) => buddy.dragTo(event.clientX, event.clientY));
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hit.addEventListener(type, () => buddy.release());
+  addEventListener('pointermove', (event) => {
+    buddy.cursor = { x: event.clientX, y: event.clientY };
+    buddy.cursorMovedAt = buddy.time;
+    buddy.wake();
+  });
+  addEventListener('resize', () => buddy.resize());
+  byId('expressions').addEventListener('change', (event) => buddy.setExpression(event.target.value));
+  let spokenCount = 0;
+  byId('speak').addEventListener('click', () => {
+    if (buddy.behaviour) return;
+    const lines = buddy.design.lines[buddy.expression];
+    buddy.say(lines[spokenCount % lines.length]);
+    spokenCount += 1;
+  });
+  byId('distract').addEventListener('click', () => {
+    if (!buddy.behaviour) buddy.behaviour = runScene(buddy);
+  });
+  toggleButton(byId('emblem-toggle'), (pressed) => {
+    buddy.emblemShown = pressed;
+    buddy.wake();
+  });
+  toggleButton(byId('backdrop-toggle'), (pressed) => {
+    document.documentElement.dataset.backdrop = pressed ? 'dark' : 'light';
+  });
+}
+
+function startLoop(buddy) {
+  let request = 0;
+  let last = 0;
+  let pending = 0;
+  let sinceRender = 0;
+  const frame = (now) => {
+    request = requestAnimationFrame(frame);
+    const elapsed = clamp((now - last) / 1000, 0, MAX_CATCH_UP);
+    last = now;
+    pending += elapsed;
+    sinceRender += elapsed;
+    while (pending >= SIM_STEP) {
+      buddy.step(SIM_STEP);
+      pending -= SIM_STEP;
+    }
+    if (buddy.isCalm && sinceRender < CALM_RENDER_INTERVAL - 0.002) return;
+    sinceRender = 0;
+    buddy.render(pending / SIM_STEP);
+  };
+  const syncVisibility = () => {
+    cancelAnimationFrame(request);
+    if (document.hidden) return;
+    last = performance.now();
+    request = requestAnimationFrame(frame);
+  };
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
+}
+
+function eyelidClip(halfWidth, halfHeight, lid, slope) {
+  const level = -halfHeight - 2 + lid * (2 * halfHeight + 4);
+  const reach = halfWidth + 6;
+  return `M${-reach} ${fixed(level - reach * slope)}L${reach} ${fixed(level + reach * slope)}L${reach} ${halfHeight + 12}L${-reach} ${halfHeight + 12}Z`;
+}
+
+function mouthShape(width, curve, open) {
+  return `M${fixed(-width)} 0Q0 ${fixed(curve * 2)} ${fixed(width)} 0Q0 ${fixed((curve + open) * 2)} ${fixed(-width)} 0Z`;
+}
+
+function faceMatrix(affine, anchor, follow, shiftX, shiftY) {
+  const x = affine.a * anchor.x + affine.c * anchor.y + affine.e + shiftX;
+  const y = affine.b * anchor.x + affine.d * anchor.y + affine.f + shiftY;
+  return matrix(lerp(1, affine.a, follow), lerp(0, affine.b, follow), lerp(0, affine.c, follow), lerp(1, affine.d, follow), x, y);
+}
+
+const affineMatrix = ({ a, b, c, d, e, f }) => matrix(a, b, c, d, e, f);
+
+const jellyParts = {
+  inside: byId('inside'),
+  insideFront: byId('inside-front'),
+  contours: [byId('body-clip-path'), ...document.querySelectorAll('.depth path'), byId('rim'), byId('outline'), byId('hit')],
+  gloss: byId('gloss'),
+  glossDot: byId('gloss-dot'),
+  bounce: byId('bounce'),
+  tipGloss: byId('tip-gloss'),
+  shadow: byId('shadow'),
+  causticSpot: byId('caustic-spot'),
+  emblem: byId('emblem'),
+  face: byId('face'),
+  cheeks: [...document.querySelectorAll('.cheek')],
+  mouth: byId('mouth'),
+  mouthPaths: [byId('mouth-path'), byId('mouth-clip-path')],
+  tongue: byId('tongue'),
+  snooze: [...document.querySelectorAll('#snooze text')],
+  eyes: ['left', 'right'].map((side, i) => {
+    const group = byId(`eye-${side}`);
+    return {
+      side: i ? 1 : -1,
+      group,
+      ball: group.querySelector('.ball'),
+      glints: group.querySelector('.glints'),
+      lidLine: group.querySelector('.lid-line'),
+      arc: group.querySelector('.arc'),
+      lid: byId(`lid-${side}-path`),
+      brow: byId(`brow-${side}`),
+    };
+  }),
+};
+
+const bubbles = [
+  { x: -52, size: 5.5, speed: 7, phase: 0.1 },
+  { x: 58, size: 4, speed: 9, phase: 0.55 },
+  { x: 34, size: 3, speed: 11, phase: 0.3 },
+  { x: -30, size: 2.6, speed: 10, phase: 0.72 },
+  { x: 66, size: 2.4, speed: 8, phase: 0.86 },
+  { x: -66, size: 3, speed: 8, phase: 0.42 },
+].map((bubble) => {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  element.setAttribute('r', bubble.size);
+  element.setAttribute('fill', 'url(#bubble)');
+  byId('bubbles').append(element);
+  return { ...bubble, element };
+});
+
+function renderBubbles(time) {
+  const clock = reducedMotion.matches ? 0 : time;
+  for (const bubble of bubbles) {
+    const progress = (bubble.phase + (clock * bubble.speed) / 110) % 1;
+    const x = bubble.x * (1 - progress * 0.35) + Math.sin(clock * 0.9 + bubble.phase * 9) * 3;
+    const y = -12 - progress * 108;
+    bubble.element.setAttribute('transform', `translate(${fixed(x)} ${fixed(y)})`);
+    bubble.element.setAttribute('opacity', fixed(Math.min(1, progress * 6, (1 - progress) * 5)));
+  }
+}
+
+function renderSnooze(time, amount) {
+  jellyParts.snooze.forEach((letter, i) => {
+    const progress = reducedMotion.matches ? 0.25 + i * 0.25 : (time * 0.36 + i / 3) % 1;
+    const x = 44 + progress * 34 + Math.sin(progress * 9) * 4;
+    const y = -142 - progress * 52;
+    letter.setAttribute('transform', `translate(${fixed(x)} ${fixed(y)}) scale(${fixed(0.55 + progress * 0.55)})`);
+    letter.setAttribute('opacity', fixed(amount * Math.min(1, progress * 5, (1 - progress) * 3)));
+  });
+}
+
+function renderJellyFace(buddy, affine) {
+  const { pose, gaze, blink, emblemAmount } = buddy;
+  jellyParts.face.setAttribute('transform', faceMatrix(affine, { x: 0, y: -76 - emblemAmount * 7 }, 0.7, gaze.x * 6, gaze.y * 4));
+  const open = pose.open * (1 - blink.amount);
+  const closed = open < 0.16;
+  for (const eye of jellyParts.eyes) {
+    eye.group.setAttribute('transform', `translate(${fixed(eye.side * 27 + gaze.x * 2)} ${fixed(gaze.y * 2)})`);
+    eye.ball.setAttribute('transform', `scale(${fixed(1 + (1 - open) * 0.08)} ${fixed(Math.max(0.05, open))})`);
+    eye.ball.setAttribute('opacity', closed ? 0 : 1);
+    eye.glints.setAttribute('transform', `translate(${fixed(gaze.x * 2.4)} ${fixed(gaze.y * 2.4)})`);
+    const slope = pose.lidSlope * -eye.side;
+    eye.lid.setAttribute('d', eyelidClip(11.5, 14.5, pose.lid, slope));
+    const level = -16.5 + pose.lid * 33;
+    eye.lidLine.setAttribute('d', `M-11.5 ${fixed((level - 11.5 * slope) * open)}Q0 ${fixed((level - 1.5) * open)} 11.5 ${fixed((level + 11.5 * slope) * open)}`);
+    eye.lidLine.setAttribute('opacity', closed ? 0 : smoothstep(pose.lid * 9 - 0.3));
+    eye.arc.setAttribute('d', `M-10 ${fixed(pose.arc * 0.5)}Q0 ${fixed(-pose.arc * 1.5)} 10 ${fixed(pose.arc * 0.5)}`);
+    eye.arc.setAttribute('opacity', closed ? 1 : 0);
+    eye.brow.setAttribute('transform', `translate(${fixed(eye.side * 27 + gaze.x * 2)} ${fixed(pose.browY + gaze.y * 2)}) rotate(${fixed(pose.browAngle * -eye.side)})`);
+    eye.brow.setAttribute('opacity', fixed(pose.brow));
+  }
+  const talk = buddy.balloon.isTalking && !reducedMotion.matches ? Math.abs(Math.sin(buddy.time * 13)) * 5 : 0;
+  const mouth = mouthShape(pose.mouthWidth, pose.mouthCurve, pose.mouthOpen + talk);
+  for (const path of jellyParts.mouthPaths) path.setAttribute('d', mouth);
+  jellyParts.mouth.setAttribute('transform', `translate(${fixed(gaze.x * 1.5)} ${fixed(15 + pose.mouthY)})`);
+  jellyParts.tongue.setAttribute('opacity', fixed(clamp((pose.mouthOpen - 3) / 3, 0, 1)));
+  for (const cheek of jellyParts.cheeks) cheek.setAttribute('opacity', fixed(pose.cheek));
+}
+
+function renderJelly(buddy) {
+  const { body, lift } = buddy;
+  const affine = body.fitAffine();
+  const contour = closedCurve(body.shape);
+  for (const path of jellyParts.contours) path.setAttribute('d', contour);
+  const inside = affineMatrix(affine);
+  jellyParts.inside.setAttribute('transform', inside);
+  jellyParts.insideFront.setAttribute('transform', inside);
+  jellyParts.gloss.setAttribute('d', body.ribbon(-2.93, -2.2, 15, 12));
+  jellyParts.glossDot.setAttribute('transform', body.dotTransform(-3.12, 14));
+  jellyParts.bounce.setAttribute('d', body.ribbon(0.12, 0.95, 9, 4.5));
+  jellyParts.tipGloss.setAttribute('d', body.ribbon(-1.72, -1.5, 7, 5));
+  const height = clamp(lift / 90, 0, 1);
+  const spread = affine.a * (1 - height * 0.3);
+  jellyParts.shadow.setAttribute('transform', `translate(${fixed(affine.e * 0.5)} ${fixed(lift + 1)}) scale(${fixed(spread)} ${fixed(1 - height * 0.25)})`);
+  jellyParts.shadow.setAttribute('opacity', fixed(1 - height * 0.6));
+  jellyParts.emblem.setAttribute('transform', `translate(0 -27) scale(${fixed(buddy.emblemAmount)})`);
+  renderBubbles(buddy.time);
+  renderSnooze(buddy.time, buddy.pose.snooze);
+  renderJellyFace(buddy, affine);
+}
+
+function* hopTravel(buddy, target) {
+  while (!isNear(buddy, target)) {
+    const from = { ...buddy.position };
+    const distance = Math.hypot(target.x - from.x, target.y - from.y);
+    const hops = Math.max(1, Math.round(distance / 185));
+    const to = { x: lerp(from.x, target.x, 1 / hops), y: lerp(from.y, target.y, 1 / hops) };
+    const length = distance / hops;
+    const heading = Math.sign(target.x - from.x);
+    for (let elapsed = 0; elapsed < 0.13; elapsed += yield) {
+      if (buddy.wasGrabbed) return;
+      buddy.crouch = smoothstep(elapsed / 0.11);
+      buddy.scriptedLean = -heading * 12 * buddy.crouch;
+    }
+    buddy.crouch = 0;
+    buddy.liftIsScripted = true;
+    const duration = 0.36 + length * 0.0005;
+    const height = 44 + length * 0.2;
+    for (let elapsed = 0; elapsed < duration; elapsed += yield) {
+      if (buddy.wasGrabbed) return;
+      const progress = elapsed / duration;
+      buddy.position = { x: lerp(from.x, to.x, progress), y: lerp(from.y, to.y, progress) };
+      buddy.lift = 4 * height * progress * (1 - progress);
+      buddy.scriptedLean = heading * 16 * (0.5 - progress);
+    }
+    buddy.position = to;
+    buddy.lift = 0;
+    buddy.body.land((height / duration) * 1.6);
+    buddy.liftIsScripted = false;
+    buddy.scriptedLean = 0;
+    yield* wait(0.1);
+    if (buddy.wasGrabbed) return;
+  }
+}
+
+function* stompWindowClosed(buddy) {
+  const closePoint = distractionWindow.closePoint();
+  const landing = buddy.clampPosition({ x: closePoint.x, y: closePoint.y + 10 });
+  if (!reducedMotion.matches) yield* hopTravel(buddy, landing);
+  distractionWindow.press();
+  yield* wait(0.16);
+  distractionWindow.close();
+  yield* wait(0.12);
+  if (buddy.wasGrabbed || reducedMotion.matches) return;
+  const ground = buddy.clampPosition({ x: buddy.position.x, y: buddy.position.y + 90 });
+  buddy.lift = ground.y - buddy.position.y;
+  buddy.position = ground;
+}
+
+const design = {
+  restPath: 'M0 0C52 0 92-9 92-59C92-101 66-126 34-136C24-139 20-145 18-151C14-163-3-163-6-151C-8-144-14-140-24-138C-62-130-92-101-92-59C-92-9-52 0 0 0Z',
+  features: [{ x: 6, y: -158, reach: 24, side: 1 }],
+  tuning: {
+    stiffnessBase: 900,
+    stiffnessTop: 250,
+    gripNear: 1500,
+    gripFar: 190,
+    damping: 0.13,
+    cohesion: 5200,
+    viscosity: 16,
+    pressure: 9000,
+    stretch: 0.3,
+    sag: 2600,
+    maxOffset: 58,
+    inertia: 0.8,
+    inertiaTime: 0.028,
+    maxDriveSpeed: 1500,
+    followRate: 46,
+    dragLift: 24,
+    gravity: 3000,
+    impact: 1.15,
+  },
+  blink: { close: 0.07, open: 0.12 },
+  expressions: {
+    idle: { scaleX: 1, scaleY: 1, featureX: 0, featureY: 0, breathRate: 0.3, breathDepth: 0.02, gazeReach: 1, open: 1, lid: 0, lidSlope: 0, arc: -3, brow: 0, browY: -22, browAngle: 0, mouthWidth: 6.5, mouthCurve: 4, mouthOpen: 0, mouthY: 0, cheek: 0.6, snooze: 0 },
+    happy: { scaleX: 0.99, scaleY: 1.03, featureX: 3, featureY: -5, breathRate: 0.55, breathDepth: 0.03, gazeReach: 0.6, open: 0, lid: 0, lidSlope: 0, arc: 7, brow: 0, browY: -24, browAngle: 0, mouthWidth: 9, mouthCurve: 1.6, mouthOpen: 8.5, mouthY: -1, cheek: 1, snooze: 0, kick: { x: 0, y: -420 } },
+    focused: { scaleX: 1, scaleY: 0.99, featureX: -1, featureY: 0, breathRate: 0.24, breathDepth: 0.014, gazeReach: 0.9, open: 1, lid: 0.17, lidSlope: 0.14, arc: -3, brow: 1, browY: -21, browAngle: 11, mouthWidth: 5, mouthCurve: 1.8, mouthOpen: 0, mouthY: 1, cheek: 0.35, snooze: 0 },
+    sleepy: { scaleX: 1.07, scaleY: 0.91, featureX: 13, featureY: 14, breathRate: 0.16, breathDepth: 0.038, gazeReach: 0.15, open: 0, lid: 0.4, lidSlope: 0, arc: -5, brow: 0, browY: -20, browAngle: -8, mouthWidth: 3.4, mouthCurve: -2.6, mouthOpen: 5.4, mouthY: 4, cheek: 0.75, snooze: 1, kick: { x: 0, y: 150 } },
+    stern: { scaleX: 1.06, scaleY: 1.03, featureX: -2, featureY: -5, breathRate: 0.5, breathDepth: 0.02, gazeReach: 1, open: 1, lid: 0.26, lidSlope: 0.32, arc: -3, brow: 1, browY: -19, browAngle: 20, mouthWidth: 6, mouthCurve: -4, mouthOpen: 0, mouthY: 5, cheek: 1, snooze: 0, kick: { x: 230, y: -260 } },
+  },
+  lines: {
+    idle: [{ tone: 'normal', text: 'Olá! Hoje fico aqui a fazer-te companhia.' }, { tone: 'normal', text: 'Já bebeste água? Vá, só um golinho.' }],
+    happy: [{ tone: 'normal', text: 'Boa! Mais uma sessão terminada!' }, { tone: 'normal', text: 'Estás a ir tão bem!' }],
+    focused: [{ tone: 'normal', text: 'Uma página de cada vez. Eu fico de olho no resto.' }, { tone: 'normal', text: 'Faltam 12 minutos. Tu consegues!' }],
+    sleepy: [{ tone: 'normal', text: 'Hora da pausa… Estica as pernas um bocadinho.' }, { tone: 'normal', text: 'Cinco minutinhos, sim?' }],
+    stern: [{ tone: 'stern', shout: 'Ei, ei!', text: 'Isso não é estudar. Volta já para os apontamentos!' }],
+    distraction: { tone: 'stern', shout: 'Alto aí!', text: 'Este tipo de separador não é permitido durante o estudo.' },
+  },
+  balloon: {
+    popStiffness: 520,
+    popDamping: 21,
+    outline: (halfWidth, halfHeight, tail, stern) => (stern
+      ? burstBalloonOutline(halfWidth - 6, halfHeight - 6, tail, 18, 17, false)
+      : roundBalloonOutline(halfWidth, halfHeight, tail, 2.8, 11, 9)),
+  },
+  travel: hopTravel,
+  closeWindow: stompWindowClosed,
+  render: renderJelly,
+};
+
+const buddy = new Buddy(design);
+bindControls(buddy);
+startLoop(buddy);
+</script>
+</body>
+</html>
